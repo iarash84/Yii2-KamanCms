@@ -28,6 +28,41 @@ composer test
 
 `tests/Support/DatabaseTestCase.php` قبل از هر تست transaction باز می‌کند و بعد از تست rollback می‌کند. بنابراین تست‌ها نباید به ترتیب اجرای تست دیگری وابسته باشند.
 
+## قرارداد HTTP مستقل از Yii2 (مرحلهٔ ۰۴)
+
+[ابزار قرارداد](../tests/bin/stage04-contract.php) فقط به PHP CLI با افزونه‌های cURL و PDO MySQL نیاز دارد؛ Yii2 و PHPUnit را bootstrap نمی‌کند و وابستگی Composer تازه‌ای ندارد. اجرا فقط روی دو کپی محلیِ جدا از برنامه، با DB آزمایشی مستقل، capture ایمیل و مسیر ذخیرهٔ رزومهٔ جدا مجاز است. از داده، ایمیل، storage یا سرویس production استفاده نکنید.
+
+قبل از اجرا:
+
+1. هر دو کپی را با commit مبنای یکسان، روی loopback (برای نمونه `127.0.0.1:8137` و `:8138`) و در `YII_ENV=test` راه‌اندازی کنید. هر کپی باید DB مستقل با schema آماده داشته باشد.
+2. برای هر مقصد `STAGE04_DB_DSN` را به MySQL روی loopback و دیتابیسی با نام شامل `test`، `contract`، `fixture` یا `candidate` محدود کنید. مسیرهای `STAGE04_MAIL_DIR` و `STAGE04_RESUME_DIR` باید به captureهای همان کپی اشاره کنند.
+3. `STAGE04_ISOLATED_TARGET=1` را فقط پس از بررسی دستی جداسازی DB، فایل و ایمیل تنظیم کنید. این تأیید صریح است، نه جایگزین بررسی مقصد.
+4. چهار رمز fixture را با متغیرهای محیطی `STAGE04_EDITOR_PASSWORD`، `STAGE04_ADMIN_PASSWORD`، `STAGE04_SUPER_PASSWORD` و `STAGE04_MEMBER_PASSWORD` بدهید. در صورت نیاز نام‌های یکتا را با متغیرهای متناظر `STAGE04_*_USERNAME` تنظیم کنید. رمزها باید مصنوعی باشند و در فایل یا گزارش نوشته نشوند.
+5. fixtureها را جداگانه در هر DB تازه آماده کنید. برای هر مقصد، متغیرهای پایهٔ همان مقصد را تنظیم و اجرا کنید:
+
+```powershell
+$env:STAGE04_ISOLATED_TARGET = '1'
+$env:STAGE04_BASE_URL = 'http://127.0.0.1:8137'
+$env:STAGE04_DB_DSN = 'mysql:host=127.0.0.1;port=13362;dbname=stage04_contract'
+$env:STAGE04_DB_USER = '<isolated-db-user>'
+$env:STAGE04_DB_PASSWORD = '<isolated-db-password>'
+$env:STAGE04_MAIL_DIR = 'C:\stage04\baseline\frontend\runtime\mail'
+$env:STAGE04_RESUME_DIR = 'C:\stage04\baseline\storage\resumes'
+php tests\bin\stage04-contract.php --prepare-fixtures
+```
+
+برای کپی دوم، URL، DSN، کاربر DB و دو مسیر capture را به مقادیر مستقل همان کپی تغییر دهید و همین دستور را تکرار کنید. فرمان آماده‌سازی کاربرهای fixture را درج می‌کند؛ برای اجرای دوباره، DB تازه یا نام‌های کاربری تازه به‌کار ببرید تا به قید یکتایی برخورد نکنید.
+
+پس از آماده‌شدن هر دو مقصد، تنظیمات پایه را به کپی مبنا برگردانید و متغیرهای `STAGE04_COMPARE_URL`، `STAGE04_COMPARE_DB_DSN`، `STAGE04_COMPARE_DB_USER`، `STAGE04_COMPARE_DB_PASSWORD`، `STAGE04_COMPARE_MAIL_DIR` و `STAGE04_COMPARE_RESUME_DIR` را برای کپی دوم تنظیم کنید. ابزار با این فرمان اجرا می‌شود:
+
+```powershell
+php tests\bin\stage04-contract.php
+```
+
+ابزار فقط loopback را می‌پذیرد و تفاوت URL، DB و مسیرهای capture دو مقصد را الزام می‌کند. نتیجه شامل نام بررسی‌ها، تعداد، status مقایسه و تفاوت‌ها است؛ مقدار cookie، token، بدنهٔ پاسخ مدیریتی و محتوای ایمیل/فایل چاپ یا ذخیره نمی‌شود. مقایسه فقط CSRF، متن challenge، شناسهٔ bundle asset، زمان asset و line ending را نرمال می‌کند؛ body صفحات مدیریتی را مقایسه نمی‌کند. اثر DB، ایمیل و PDF از روی شمارنده‌ها سنجیده می‌شود، نه محتوای آنها.
+
+Rate limiter عمومی بر اساس IP و scope محدود است؛ درخواست‌ها را با جعل IP دور نزنید. اگر در کپی آزمایشی به 429 رسیدید، فقط cache همان کپی ایزوله را پاک کنید یا پنجرهٔ محدودیت را صبر کنید. پس از تست، سرورها را متوقف و DB، captureها، sessionها و logهای مصنوعی را از محیط موقت خود حذف کنید.
+
 ## کنترل‌های استاتیک
 
 ```powershell
