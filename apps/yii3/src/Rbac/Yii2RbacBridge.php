@@ -9,17 +9,21 @@ use Stringable;
 use Yiisoft\Access\AccessCheckerInterface;
 use Yiisoft\Db\Connection\ConnectionInterface;
 use Yiisoft\Rbac\Assignment;
-use Yiisoft\Rbac\Item;
-use Yiisoft\Rbac\Manager;
 use Yiisoft\Rbac\Permission;
 use Yiisoft\Rbac\Role;
 
 final class Yii2RbacBridge implements AccessCheckerInterface
 {
-    private ?Manager $manager = null;
-
-    public function __construct(private readonly ConnectionInterface $db)
-    {
+    /**
+     * @param array<class-string, callable> $ruleHandlers Native ports keyed by the exact serialized Yii2 rule class.
+     * Each handler receives user ID, Yii2-shaped item attributes, request parameters and stored rule properties.
+     * @param list<string> $defaultRoles Yii2 applies these to guests AND authenticated users.
+     */
+    public function __construct(
+        private readonly ConnectionInterface $db,
+        private readonly array $ruleHandlers = [],
+        private readonly array $defaultRoles = ['guest'],
+    ) {
     }
 
     public function userHasPermission(
@@ -27,32 +31,21 @@ final class Yii2RbacBridge implements AccessCheckerInterface
         string $permissionName,
         array $parameters = [],
     ): bool {
-        return $this->manager()->userHasPermission($userId, $permissionName, $parameters);
-    }
-
-    private function manager(): Manager
-    {
-        if ($this->manager !== null) {
-            return $this->manager;
-        }
-
+        // Reload on every check: a long-lived service must not retain revoked assignments or changed rules.
         $itemList = [];
+        $attributes = [];
         $edges = [];
-        $rows = $this->db->createCommand(
-            'SELECT name, type, rule_name FROM auth_item ORDER BY name',
-        )->queryAll();
-
-        foreach ($rows as $row) {
-            if ($row['rule_name'] !== null && $row['rule_name'] !== '') {
-                throw new RuntimeException('Yii2 RBAC rules are not supported by this read-only sample bridge.');
-            }
-
+        $parents = [];
+        foreach ($this->db->createCommand('SELECT * FROM auth_item ORDER BY name')->queryAll() as $row) {
             $item = match ((int) $row['type']) {
                 1 => new Role((string) $row['name']),
                 2 => new Permission((string) $row['name']),
                 default => throw new RuntimeException('Unsupported Yii2 RBAC item type.'),
             };
-            $itemList[$item->getName()] = $item;
+            $itemList[$item->getName()] = $item->withRuleName($row['rule_name']);
+            $row['type'] = (int) $row['type'];
+            $row['data'] = $row['data'] === null ? null : @unserialize($this->blob($row['data']), ['allowed_classes' => false]);
+            $attributes[$item->getName()] = $row;
         }
 
         foreach ($this->db->createCommand(
@@ -64,6 +57,7 @@ final class Yii2RbacBridge implements AccessCheckerInterface
                 throw new RuntimeException('Yii2 RBAC hierarchy references an unknown item.');
             }
             $edges[] = [$parent, $child];
+            $parents[$child][] = $parent;
         }
 
         $items = new ReadOnlyItemsStorage($itemList, $edges);
@@ -83,8 +77,51 @@ final class Yii2RbacBridge implements AccessCheckerInterface
         }
 
         $assignments = new ReadOnlyAssignmentsStorage($assignmentList);
-        $this->manager = new Manager($items, $assignments, enableDirectPermissions: true);
+        $id = $userId === null ? null : (string) $userId;
+        $assigned = $id === null ? [] : $assignments->getByUserId($id);
+        $rules = [];
+        foreach ($this->db->createCommand('SELECT name, data FROM auth_rule')->queryAll() as $row) {
+            $rules[$row['name']] = $row['data'];
+        }
+        // Yii2 checks the requested item's rule before assignments, then walks parents (OR branches).
+        $check = function (string $name, array $path = []) use (&$check, $items, $attributes, $parents, $assigned, $rules, $id, $parameters): bool {
+            $item = $items->get($name);
+            if ($item === null || isset($path[$name])) {
+                return false;
+            }
+            $path[$name] = true;
+            $ruleName = $item->getRuleName();
+            if ($ruleName !== null) {
+                if (!isset($rules[$ruleName])) {
+                    throw new RuntimeException('Missing Yii2 RBAC rule: ' . $ruleName);
+                }
+                // Never instantiate objects or run wakeup/autoload hooks from database serialization.
+                $rule = @unserialize($this->blob($rules[$ruleName]), ['allowed_classes' => false]);
+                $properties = is_object($rule) ? (array) $rule : [];
+                $class = $properties['__PHP_Incomplete_Class_Name'] ?? '';
+                unset($properties['__PHP_Incomplete_Class_Name']);
+                if (!isset($this->ruleHandlers[$class]) || ($properties['name'] ?? null) !== $ruleName) {
+                    throw new RuntimeException('Unsupported or invalid Yii2 RBAC rule: ' . $ruleName);
+                }
+                if (!(($this->ruleHandlers[$class])($id, $attributes[$name], $parameters, $properties))) {
+                    return false;
+                }
+            }
+            if (isset($assigned[$name]) || in_array($name, $this->defaultRoles, true)) {
+                return true;
+            }
+            foreach ($parents[$name] ?? [] as $parent) {
+                if ($check($parent, $path)) {
+                    return true;
+                }
+            }
+            return false;
+        };
+        return $check($permissionName);
+    }
 
-        return $this->manager;
+    private function blob(mixed $value): string
+    {
+        return is_resource($value) ? (string) stream_get_contents($value) : (string) $value;
     }
 }

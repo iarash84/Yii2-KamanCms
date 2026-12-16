@@ -23,6 +23,7 @@ $runtimePath = getenv('STAGE05_YII2_RUNTIME_PATH') ?: '';
 $dsn = getenv('STAGE05_YII2_DB_DSN') ?: '';
 $username = getenv('STAGE05_YII2_DB_USER') ?: '';
 $password = getenv('STAGE05_YII2_DB_PASSWORD');
+$stage08Public = getenv('STAGE08_PUBLIC') === '1';
 
 if (
     $runtimePath === ''
@@ -71,22 +72,31 @@ foreach ($directories as $directory) {
 }
 
 $languages = [
-    'fa' => ['yii' => 'fa-IR', 'locale' => 'fa-IR', 'direction' => 'rtl', 'label' => 'فارسی', 'fallback' => 'en'],
-    'en' => ['yii' => 'en-US', 'locale' => 'en-US', 'direction' => 'ltr', 'label' => 'English', 'fallback' => 'fa'],
+    'fa' => ['yii' => $stage08Public ? 'fa_IR' : 'fa-IR', 'locale' => 'fa-IR', 'direction' => 'rtl', 'label' => 'فارسی', 'fallback' => 'en'],
+    'en' => ['yii' => $stage08Public ? 'en_US' : 'en-US', 'locale' => 'en-US', 'direction' => 'ltr', 'label' => 'English', 'fallback' => 'fa'],
 ];
 
 $application = new Application([
     'id' => 'stage05-yii2-baseline',
     'basePath' => $frontendRoot,
     'vendorPath' => $repositoryRoot . '/vendor',
-    'aliases' => ['@bower' => $repositoryRoot . '/vendor/bower-asset', '@npm' => $repositoryRoot . '/vendor/npm-asset'],
+    'aliases' => [
+        '@bower' => $repositoryRoot . '/vendor/bower-asset',
+        '@npm' => $repositoryRoot . '/vendor/npm-asset',
+        '@webroot' => $frontendRoot . '/web',
+        '@web' => '',
+    ],
     'controllerNamespace' => 'frontend\\controllers',
-    'language' => 'fa-IR',
-    'sourceLanguage' => 'en-US',
+    'language' => $stage08Public ? 'fa_IR' : 'fa-IR',
+    'sourceLanguage' => $stage08Public ? 'en_US' : 'en-US',
     'bootstrap' => ['log', 'languageBootstrap'],
     'controllerMap' => [
-        'page' => ['class' => PageController::class, 'layout' => false],
-        'site' => ['class' => SiteController::class, 'layout' => false],
+        'page' => $stage08Public
+            ? ['class' => PageController::class]
+            : ['class' => PageController::class, 'layout' => false],
+        'site' => $stage08Public
+            ? ['class' => SiteController::class]
+            : ['class' => SiteController::class, 'layout' => false],
     ],
     'modules' => [
         'admin' => [
@@ -109,21 +119,21 @@ $application = new Application([
             'class' => Request::class,
             'scriptUrl' => '/index.php',
             'baseUrl' => '',
-            'cookieValidationKey' => 'stage05-yii2-only-cookie-key',
+            'cookieValidationKey' => getenv('STAGE07_COOKIE_KEY') ?: 'stage05-yii2-only-cookie-key',
             'enableCsrfValidation' => true,
             'enableCookieValidation' => true,
             'csrfParam' => '_csrf',
         ],
         'session' => [
             'class' => Session::class,
-            'name' => 'stage05yii2',
+            'name' => getenv('STAGE07_SESSION_NAME') ?: 'stage05yii2',
             'savePath' => $runtimePath . '/sessions',
             'cookieParams' => ['httponly' => true, 'secure' => false, 'samesite' => 'Lax'],
         ],
         'user' => [
             'identityClass' => common\models\User::class,
-            'enableAutoLogin' => false,
-            'identityCookie' => ['name' => '_stage05_identity', 'httpOnly' => true, 'sameSite' => 'Lax'],
+            'enableAutoLogin' => getenv('STAGE07_COMPAT') === '1',
+            'identityCookie' => ['name' => getenv('STAGE07_COMPAT') === '1' ? '_identity' : '_stage05_identity', 'httpOnly' => true, 'sameSite' => 'Lax'],
             'returnUrl' => '/admin/page/update?id=1',
         ],
         'authManager' => [
@@ -137,17 +147,48 @@ $application = new Application([
             'adminLanguage' => 'fa',
         ],
         'languageBootstrap' => ['class' => LanguageBootstrap::class],
+        'formatter' => [
+            'class' => $stage08Public
+                ? frontend\components\LocalizedFormatter::class
+                : yii\i18n\Formatter::class,
+            'dateFormat' => 'php:Y/m/d',
+            'datetimeFormat' => 'php:Y/m/d H:i',
+            'timeFormat' => 'php:H:i',
+        ],
         'urlManager' => [
             'class' => LocalizedUrlManager::class,
             'enablePrettyUrl' => true,
             'showScriptName' => false,
             'enableStrictParsing' => false,
-            'rules' => [
+            'rules' => array_merge($stage08Public ? [
+                'fa' => 'site/index',
+                'en' => 'site/index',
+                '<language:fa|en>/blog/category/<id:\d+>' => 'blog/category',
+                '<language:fa|en>/blog/<id:\d+>/<subject>' => 'blog/view',
+                '<language:fa|en>/blog/<id:\d+>' => 'blog/view',
+                '<language:fa|en>/blog/index' => 'blog/index',
+                '<language:fa|en>/blog' => 'blog/index',
+                '<language:fa|en>/search/index' => 'search/index',
+                '<language:fa|en>/search' => 'search/index',
+                '<language:fa|en>/<alias:index|contact|about|login|logout|faqs|order|sample|opportunity>' => 'site/<alias>',
+                '<language:fa|en>/<slug:[a-z0-9][a-z0-9-]*>' => 'page/view',
+                'blog/category/<id:\d+>' => 'blog/category',
+                'blog/<id:\d+>/<subject>' => 'blog/view',
+                'blog/<id:\d+>' => 'blog/view',
+                'blog/category' => 'blog/category',
+                'blog/view' => 'blog/view',
+                'blog/index' => 'blog/index',
+                'blog' => 'blog/index',
+                'blogs' => 'blog/index',
+                'search/index' => 'search/index',
+                'search' => 'search/index',
+                '<alias:index|contact|about|login|logout|faqs|order|sample|opportunity>' => 'site/<alias>',
+            ] : [], [
                 'admin/<controller:[\\w-]+>/<action:[\\w-]+>' => 'admin/<controller>/<action>',
                 'admin/<controller:[\\w-]+>' => 'admin/<controller>/index',
                 '<language:fa|en>/login' => 'site/login',
                 '<language:fa|en>/<slug:[a-z0-9][a-z0-9-]*>' => 'page/view',
-            ],
+            ]),
         ],
         'cache' => [
             'class' => FileCache::class,
@@ -190,5 +231,10 @@ $application = new Application([
         'adminLanguage' => 'fa',
     ],
 ]);
+
+// The test router runs from apps/yii3/tests, so Yii2 would infer the wrong @webroot.
+// Point it at the real frontend web root, as a normal deployment does.
+Yii::setAlias('@webroot', $frontendRoot . '/web');
+Yii::setAlias('@web', '');
 
 $application->run();

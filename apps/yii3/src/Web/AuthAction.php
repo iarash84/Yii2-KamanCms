@@ -22,6 +22,8 @@ final class AuthAction
     public function __construct(
         private readonly CurrentRoute $currentRoute,
         private readonly IdentityRepository $identities,
+        private readonly HttpAuth $auth,
+        private readonly AuthLimiter $limiter,
         private readonly CurrentUser $currentUser,
         private readonly FormHydrator $formHydrator,
         private readonly CsrfTokenInterface $csrfToken,
@@ -50,9 +52,13 @@ final class AuthAction
             $form->addError('The submitted form data is missing or malformed.');
         }
 
-        if ($form->isValid()) {
-            $identity = $this->identities->authenticate($form->username, $form->password);
-            if ($identity !== null && $this->currentUser->login($identity)) {
+        $identity = $this->limiter->login($form->username, $request, fn() => $form->isValid()
+            ? $this->identities->authenticate($form->username, $form->password) : null);
+        if ($identity === null) {
+            $form->addError('Too many login attempts. Please try again later.');
+        } elseif ($form->isValid()) {
+            $remember = $post['LoginForm']['rememberMe'] ?? true;
+            if ($identity !== false && $this->auth->login($identity, in_array($remember, [true, 1, '1'], true) ? 2592000 : 0)) {
                 $returnUrl = $post['returnUrl'] ?? null;
                 if (!is_string($returnUrl) || !$this->isLocalPath($returnUrl)) {
                     $returnUrl = '/admin/page/update?id=1';
@@ -65,6 +71,12 @@ final class AuthAction
         }
 
         return $this->renderLogin($form, $form->getValidationResult()->getErrorMessages(), $request);
+    }
+
+    public function logout(ServerRequestInterface $request): ResponseInterface
+    {
+        $this->auth->logout();
+        return $this->responseFactory->createResponse(302)->withHeader('Location', '/');
     }
 
     private function renderLogin(LoginForm $form, array $errors, ServerRequestInterface $request): ResponseInterface

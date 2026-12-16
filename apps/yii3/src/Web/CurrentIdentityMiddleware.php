@@ -8,18 +8,17 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
-use Yiisoft\User\CurrentUser;
 
 final class CurrentIdentityMiddleware implements MiddlewareInterface
 {
-    public function __construct(private readonly CurrentUser $currentUser)
+    public function __construct(private readonly HttpAuth $auth)
     {
     }
 
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
-        $this->currentUser->getIdentity();
+        $this->auth->restore($request);
 
-        return $handler->handle($request);
+        return $this->auth->apply($handler->handle($request));
     }
 }

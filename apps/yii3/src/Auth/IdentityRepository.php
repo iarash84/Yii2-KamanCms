@@ -18,19 +18,36 @@ final class IdentityRepository implements \Yiisoft\Auth\IdentityRepositoryInterf
     public function findIdentity(string $id): ?AdminIdentity
     {
         $row = $this->db->createCommand(
-            'SELECT id, username, password_hash, status FROM user WHERE id = :id',
+            'SELECT id, username, password_hash, auth_key, status FROM user WHERE id = :id',
             [':id' => $id],
         )->queryOne();
 
         return $row === null || (int) $row['status'] !== 10
             ? null
-            : new AdminIdentity((string) $row['id'], (string) $row['username'], (string) $row['password_hash']);
+            : new AdminIdentity((string) $row['id'], (string) $row['username'], (string) $row['password_hash'], (string) $row['auth_key']);
+    }
+
+    public function findByPasswordResetToken(string $token, int $expire = 3600): ?AdminIdentity
+    {
+        if (!PasswordService::isResetTokenValid($token, $expire)) {
+            return null;
+        }
+        $row = $this->db->createCommand(
+            'SELECT id, username, password_hash, auth_key, password_reset_token FROM user WHERE password_reset_token = :token AND status = 10',
+            [':token' => $token],
+        )->queryOne();
+        return $row === null || !hash_equals((string) $row['password_reset_token'], $token)
+            ? null
+            : new AdminIdentity((string) $row['id'], (string) $row['username'], (string) $row['password_hash'], (string) $row['auth_key']);
     }
 
     public function authenticate(string $username, string $password): ?AdminIdentity
     {
+        if ($password === '') {
+            return null;
+        }
         $row = $this->db->createCommand(
-            'SELECT id, username, password_hash, status FROM user WHERE username = :username',
+            'SELECT id, username, password_hash, auth_key, status FROM user WHERE username = :username',
             [':username' => $username],
         )->queryOne();
 
@@ -43,6 +60,6 @@ final class IdentityRepository implements \Yiisoft\Auth\IdentityRepositoryInterf
             return null;
         }
 
-        return new AdminIdentity((string) $row['id'], (string) $row['username'], $hash);
+        return new AdminIdentity((string) $row['id'], (string) $row['username'], $hash, (string) $row['auth_key']);
     }
 }

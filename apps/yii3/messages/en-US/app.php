@@ -11,4 +11,5 @@ return [
     'Username' => 'Username',
     'Password' => 'Password',
     'Sign in' => 'Sign in',
+    'Showing {begin}-{end} of {total} items.' => 'Showing <b>{begin}-{end}</b> of <b>{total}</b> items.',
 ];

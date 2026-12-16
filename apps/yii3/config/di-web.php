@@ -11,6 +11,9 @@ use Kaman\Yii3\Content\AdminAuditMiddleware;
 use Kaman\Yii3\Content\AdminPageGuard;
 use Kaman\Yii3\Content\PageAction;
 use Kaman\Yii3\Content\PageRepository;
+use Kaman\Yii3\Content\PublicHtml;
+use Kaman\Yii3\Content\PublicSiteAction;
+use Kaman\Yii3\Content\PublicSiteRepository;
 use Kaman\Yii3\Rbac\Yii2RbacBridge;
 use Kaman\Yii3\Web\AuthAction;
 use Kaman\Yii3\Web\CurrentIdentityMiddleware;
@@ -69,6 +72,12 @@ use HttpSoft\Message\UriFactory;
 
 $rootPath = dirname(__DIR__);
 $runtimePath = RuntimePath::resolve($rootPath);
+// Reuse installed Symfony mail/MIME without bootstrapping Yii2 or changing manifests.
+if (!interface_exists(Symfony\Component\Mailer\MailerInterface::class)) {
+    $installedLoader = require dirname($rootPath, 2) . '/vendor/autoload.php';
+    $installedLoader->unregister();
+    $installedLoader->register(false); // Native app dependencies keep precedence.
+}
 Kaman\Yii3\Infrastructure\Environment::database();
 
 $definitions = require $rootPath . '/vendor/yiisoft/form-model/config/di.php';
@@ -97,14 +106,18 @@ $definitions += [
         'class' => Session::class,
         '__construct()' => [
             'options' => [
-                'name' => 'KamanYii3Stage05',
-                'cookie_secure' => false,
+                'name' => getenv('STAGE07_SESSION_NAME') ?: 'KamanYii3Stage05',
+                'save_path' => is_dir($runtimePath . '/sessions') || mkdir($runtimePath . '/sessions', 0700, true) ? $runtimePath . '/sessions' : throw new RuntimeException('Cannot create sessions directory.'),
+                'cookie_secure' => getenv('STAGE07_SECURE_COOKIES') === '1',
                 'cookie_httponly' => true,
                 'cookie_samesite' => 'Lax',
                 'use_strict_mode' => true,
                 'cookie_path' => '/',
             ],
         ],
+    ],
+    CsrfTokenMiddleware::class => [
+        '__construct()' => ['failureHandler' => Reference::to(Kaman\Yii3\Web\CsrfFailureHandler::class)],
     ],
     CsrfTokenInterface::class => [
         'class' => MaskedCsrfToken::class,
@@ -169,8 +182,41 @@ $definitions += [
         ],
     ],
     PageRepository::class => PageRepository::class,
+    PublicSiteRepository::class => PublicSiteRepository::class,
+    PublicHtml::class => static fn() => new PublicHtml($runtimePath . '/htmlpurifier'),
+    PublicSiteAction::class => PublicSiteAction::class,
     PageAction::class => PageAction::class,
     AuthAction::class => AuthAction::class,
+    Kaman\Yii3\Auth\AccountService::class => Kaman\Yii3\Auth\AccountService::class,
+    Kaman\Yii3\Web\AccountAction::class => Kaman\Yii3\Web\AccountAction::class,
+    Kaman\Yii3\Web\AccountAudit::class => Kaman\Yii3\Web\AccountAudit::class,
+    Kaman\Yii3\Web\AvatarStorage::class => [
+        '__construct()' => ['directory' => getenv('STAGE07_AVATAR_PATH') ?: $rootPath . '/public/upload/avatar'],
+    ],
+    Kaman\Yii3\Content\PublicMediaAction::class => [
+        '__construct()' => [
+    'directory' => getenv('STAGE08_PUBLIC_UPLOAD_PATH') ?: dirname($rootPath, 2) . '/frontend/web/upload',
+        ],
+    ],
+    Symfony\Component\Mailer\MailerInterface::class => [
+        'class' => Kaman\Yii3\Web\CaptureMailer::class,
+        '__construct()' => ['directory' => $runtimePath . '/mail'],
+    ],
+    Kaman\Yii3\Web\AuthLimiter::class => Kaman\Yii3\Web\AuthLimiter::class,
+    Kaman\Yii3\Web\HttpAuth::class => [
+        '__construct()' => [
+            'cookieKey' => getenv('STAGE07_COOKIE_KEY') ?: throw new RuntimeException('STAGE07_COOKIE_KEY must be configured explicitly.'),
+            'secure' => getenv('STAGE07_SECURE_COOKIES') === '1',
+        ],
+    ],
+    Kaman\Yii3\Security\TextCaptcha::class => Kaman\Yii3\Security\TextCaptcha::class,
+    Kaman\Yii3\Security\CaptchaAction::class => Kaman\Yii3\Security\CaptchaAction::class,
+    Kaman\Yii3\Rbac\RouteAuthorization::class => Kaman\Yii3\Rbac\RouteAuthorization::class,
+    Kaman\Yii3\Security\ResumeAction::class => [
+        '__construct()' => [
+            'resumePath' => getenv('STAGE07_RESUME_PATH') ?: dirname($rootPath, 2) . '/storage/resumes',
+        ],
+    ],
     AdminPageGuard::class => AdminPageGuard::class,
     AdminAuditMiddleware::class => AdminAuditMiddleware::class,
     CurrentIdentityMiddleware::class => CurrentIdentityMiddleware::class,
@@ -179,12 +225,62 @@ $definitions += [
     RouteCollectorInterface::class => [
         'class' => RouteCollector::class,
         'addRoute()' => [
+            Route::methods(['GET', 'POST'], '/{language:fa|en}/site/text-captcha')
+                ->name('text-captcha')->action([Kaman\Yii3\Security\CaptchaAction::class, 'handle']),
+            Route::get('/upload/avatar/{filename:[A-Za-z0-9_-]+\.(?:png|jpg|jpeg|webp)}')
+                ->name('avatar')->action([Kaman\Yii3\Web\AccountAction::class, 'avatar']),
+            Route::get('/upload/{path:.+}')
+                ->name('legacy-public-media')->action([Kaman\Yii3\Content\PublicMediaAction::class, 'handle']),
+            Route::get('/admin/opportunity/download')
+                ->name('resume-download')->action([Kaman\Yii3\Security\ResumeAction::class, 'download']),
             Route::get('/{language:fa|en}/login')
                 ->name('login-form')
                 ->action([AuthAction::class, 'showLogin']),
             Route::post('/{language:fa|en}/login')
                 ->name('login-submit')
                 ->action([AuthAction::class, 'login']),
+            Route::post('/{language:fa|en}/logout')->name('logout')->action([AuthAction::class, 'logout']),
+            Route::post('/site/logout')->name('site-logout')->action([AuthAction::class, 'logout']),
+            Route::methods(['GET', 'POST'], '/{language:fa|en}/site/request-password-reset')->name('reset-request')->action([Kaman\Yii3\Web\AccountAction::class, 'handle']),
+            Route::methods(['GET', 'POST'], '/{language:fa|en}/site/reset-password')->name('reset-consume')->action([Kaman\Yii3\Web\AccountAction::class, 'handle']),
+            Route::methods(['GET', 'POST'], '/changepass')->name('legacy-change-password')->action([Kaman\Yii3\Web\AccountAction::class, 'handle']),
+            Route::methods(['GET', 'POST'], '/admin/user/change')->name('account-change')->action([Kaman\Yii3\Web\AccountAction::class, 'handle']),
+            Route::methods(['GET', 'POST'], '/admin/user/profile')->name('account-profile')->action([Kaman\Yii3\Web\AccountAction::class, 'handle']),
+            Route::methods(['GET', 'POST'], '/admin/user/index')->name('account-create')->action([Kaman\Yii3\Web\AccountAction::class, 'handle']),
+            Route::methods(['GET', 'POST'], '/admin/user/update')->name('account-update')->action([Kaman\Yii3\Web\AccountAction::class, 'handle']),
+            Route::post('/admin/user/delete')->name('account-delete')->action([Kaman\Yii3\Web\AccountAction::class, 'handle']),
+            Route::get('/admin/user/log')->name('account-log')->action([Kaman\Yii3\Web\AccountAction::class, 'handle']),
+            Route::get('/')->name('site-home-root')->action([PublicSiteAction::class, 'handle']),
+            Route::get('/index')->name('site-home-index')->action([PublicSiteAction::class, 'handle']),
+            Route::get('/{language:fa|en}')->name('site-home-localized')->action([PublicSiteAction::class, 'handle']),
+            Route::get('/{language:fa|en}/index')->name('site-home-localized-index')->action([PublicSiteAction::class, 'handle']),
+            Route::get('/about')->name('site-about-root')->action([PublicSiteAction::class, 'handle']),
+            Route::get('/faqs')->name('site-faqs-root')->action([PublicSiteAction::class, 'handle']),
+            Route::get('/sample')->name('site-sample-root')->action([PublicSiteAction::class, 'handle']),
+            Route::get('/{language:fa|en}/about')->name('site-about-localized')->action([PublicSiteAction::class, 'handle']),
+            Route::get('/{language:fa|en}/faqs')->name('site-faqs-localized')->action([PublicSiteAction::class, 'handle']),
+            Route::get('/{language:fa|en}/sample')->name('site-sample-localized')->action([PublicSiteAction::class, 'handle']),
+            Route::get('/blog')->name('blog-index-legacy')->action([PublicSiteAction::class, 'handle']),
+            Route::get('/blog/index')->name('blog-index-legacy-index')->action([PublicSiteAction::class, 'handle']),
+            Route::get('/blogs')->name('blog-index-legacy-plural')->action([PublicSiteAction::class, 'handle']),
+            Route::get('/blog/category/{id:\d+}')->name('blog-category-legacy')->action([PublicSiteAction::class, 'handle']),
+            Route::get('/blog/{id:\d+}/{subject:[^/]+}')->name('blog-view-legacy-subject')->action([PublicSiteAction::class, 'handle']),
+            Route::get('/blog/{id:\d+}')->name('blog-view-legacy')->action([PublicSiteAction::class, 'handle']),
+            Route::get('/blog/view')->name('blog-view-legacy-query')->action([PublicSiteAction::class, 'handle']),
+            Route::get('/blog/category')->name('blog-category-legacy-query')->action([PublicSiteAction::class, 'handle']),
+            Route::get('/{language:fa|en}/blog')->name('blog-index-localized')->action([PublicSiteAction::class, 'handle']),
+            Route::get('/{language:fa|en}/blog/index')->name('blog-index-localized-index')->action([PublicSiteAction::class, 'handle']),
+            Route::get('/{language:fa|en}/blog/category/{id:\d+}')->name('blog-category-localized')->action([PublicSiteAction::class, 'handle']),
+            Route::get('/{language:fa|en}/blog/{id:\d+}/{subject:[^/]+}')->name('blog-view-localized-subject')->action([PublicSiteAction::class, 'handle']),
+            Route::get('/{language:fa|en}/blog/{id:\d+}')->name('blog-view-localized')->action([PublicSiteAction::class, 'handle']),
+            Route::get('/{language:fa|en}/blog/view')->name('blog-view-localized-query')->action([PublicSiteAction::class, 'handle']),
+            Route::get('/{language:fa|en}/blog/category')->name('blog-category-localized-query')->action([PublicSiteAction::class, 'handle']),
+            Route::get('/search')->name('search-legacy')->action([PublicSiteAction::class, 'handle']),
+            Route::get('/search/index')->name('search-legacy-index')->action([PublicSiteAction::class, 'handle']),
+            Route::get('/{language:fa|en}/search')->name('search-localized')->action([PublicSiteAction::class, 'handle']),
+            Route::get('/{language:fa|en}/search/index')->name('search-localized-index')->action([PublicSiteAction::class, 'handle']),
+            Route::get('/page/view')->name('page-view-query')->action([PageAction::class, 'view']),
+            Route::get('/{language:fa|en}/page/view')->name('page-view-localized-query')->action([PageAction::class, 'view']),
             Route::get('/admin/page/update')
                 ->name('page-edit-form')
                 ->middleware(AdminPageGuard::class, AdminAuditMiddleware::class)
@@ -202,10 +298,11 @@ $definitions += [
     UrlMatcherInterface::class => UrlMatcher::class,
     MiddlewareDispatcher::class => [
         'withMiddlewares()' => [[
-            AppErrorMiddleware::class,
             SecurityHeadersMiddleware::class,
-            SessionMiddleware::class,
+            AppErrorMiddleware::class,
+            Kaman\Yii3\Web\SessionCookieMiddleware::class,
             CurrentIdentityMiddleware::class,
+            Kaman\Yii3\Web\MaintenanceMiddleware::class,
             CsrfTokenMiddleware::class,
             Yiisoft\Router\Middleware\Router::class,
         ]],
@@ -213,6 +310,7 @@ $definitions += [
     Application::class => [
         '__construct()' => [
             'dispatcher' => Reference::to(MiddlewareDispatcher::class),
+            'fallbackHandler' => Reference::to(Kaman\Yii3\Web\NotFoundHandler::class),
         ],
     ],
 ];

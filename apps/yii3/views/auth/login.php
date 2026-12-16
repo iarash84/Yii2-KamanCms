@@ -20,5 +20,7 @@ $escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTE
     <input id="username" name="LoginForm[username]" autocomplete="username" maxlength="255" required value="<?= $escape($form->username) ?>">
     <label for="password"><?= $escape($passwordLabel) ?></label>
     <input id="password" type="password" name="LoginForm[password]" autocomplete="current-password" maxlength="4096" required>
+    <input type="hidden" name="LoginForm[rememberMe]" value="0">
+    <label><input type="checkbox" name="LoginForm[rememberMe]" value="1"<?= in_array($form->rememberMe, [true, 1, '1'], true) ? ' checked' : '' ?>> Remember me</label>
     <button type="submit"><?= $escape($submitLabel) ?></button>
 </form>

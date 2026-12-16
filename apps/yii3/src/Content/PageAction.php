@@ -21,6 +21,7 @@ final class PageAction
 {
     public function __construct(
         private readonly PageRepository $pages,
+        private readonly PublicSiteAction $publicSite,
         private readonly CurrentRoute $currentRoute,
         private readonly CurrentUser $currentUser,
         private readonly FormHydrator $formHydrator,
@@ -34,38 +35,37 @@ final class PageAction
 
     public function view(ServerRequestInterface $request): ResponseInterface
     {
-        $language = (string) $this->currentRoute->getArgument('language');
-        $slug = (string) $this->currentRoute->getArgument('slug');
-        $page = $this->pages->findPublicBySlug($slug, $language);
+        $defaultLanguage = getenv('APP_LANGUAGE');
+        $defaultLanguage = is_string($defaultLanguage) && in_array($defaultLanguage, ['fa', 'en'], true) ? $defaultLanguage : 'fa';
+        $routeLanguage = $this->currentRoute->getArgument('language');
+        $language = is_string($routeLanguage) && in_array($routeLanguage, ['fa', 'en'], true) ? $routeLanguage : $defaultLanguage;
+        $routeSlug = $this->currentRoute->getArgument('slug');
+        $query = $request->getQueryParams();
+        $slug = is_string($routeSlug) ? $routeSlug : (is_string($query['slug'] ?? null) ? $query['slug'] : '');
+        $page = $this->pages->findPublicBySlug($slug, $language, $defaultLanguage);
 
         if ($page === null) {
             return $this->response(404, 'Not Found', 'text/plain; charset=utf-8');
         }
 
         $source = $this->pages->findForEdit((int) $page['id']);
-        $languageUrls = [
-            'fa' => '/fa/' . $source['slug'],
-            'en' => '/en/' . (($source['translations']['slug'] ?? '') ?: $source['slug']),
-        ];
-        $locale = $this->locale($language);
-        $pageTitle = (string) (($page['seo_title'] ?? '') ?: $page['title']);
         $canEdit = !$this->currentUser->isGuest()
             && $this->currentUser->can('accessAdmin')
             && $this->currentUser->can('managePages');
-        $html = $this->views->render('page/view', [
-            'page' => $page,
-            'languageUrls' => $languageUrls,
-            'language' => $language,
-            'pageTitle' => $pageTitle,
-            'heading' => (string) $page['title'],
-            'metaDescription' => (string) (($page['seo_description'] ?? '') ?: ($page['summary'] ?? '')),
-            'robots' => (string) ($page['robots'] ?? 'index,follow'),
-            'direction' => $language === 'fa' ? 'rtl' : 'ltr',
-            'homeLabel' => $this->translator->translate('Home', [], 'app', $locale),
-            'editUrl' => $canEdit ? '/admin/page/update?id=' . (int) $page['id'] . '&language=' . $language : null,
-        ], $locale);
-
-        return $this->response(200, $html, 'text/html; charset=utf-8');
+        if ($source === null) {
+            return $this->response(404, 'Not Found', 'text/plain; charset=utf-8');
+        }
+        $featuredImage = empty($page['featured_media_id'])
+            ? null
+            : $this->pages->findFeaturedImage((int) $page['featured_media_id']);
+        return $this->publicSite->renderContentPage(
+            $request,
+            $page,
+            $source,
+            $language,
+            $canEdit ? '/admin/page/update?id=' . (int) $page['id'] . '&language=' . $language : null,
+            $featuredImage,
+        );
     }
 
     public function edit(ServerRequestInterface $request): ResponseInterface

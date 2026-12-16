@@ -34,7 +34,11 @@ final class TemplateRenderer
     {
         $layoutParameters = array_intersect_key(
             $parameters,
-            array_flip(['language', 'direction', 'pageTitle', 'metaDescription', 'robots', 'heading', 'languageUrls']),
+            array_flip([
+                'layout', 'language', 'direction', 'pageTitle', 'metaDescription', 'robots',
+                'heading', 'languageUrls', 'canonicalUrl', 'metaKeywords', 'ogTitle',
+                'ogDescription', 'ogType',
+            ]),
         );
         $renderer = $this->renderer
             ->withLocale($locale)

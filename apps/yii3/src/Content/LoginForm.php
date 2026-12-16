@@ -17,4 +17,7 @@ final class LoginForm extends FormModel
     #[Required]
     #[Length(max: 4096)]
     public string $password = '';
+
+    #[\Yiisoft\Validator\Rule\In(values: [true, false, 0, 1, '0', '1'], strict: true)]
+    public mixed $rememberMe = true;
 }

@@ -21,10 +21,10 @@ final class PageRepository
     {
     }
 
-    public function findPublicBySlug(string $slug, string $language): ?array
+    public function findPublicBySlug(string $slug, string $language, string $defaultLanguage = 'fa'): ?array
     {
         $pageId = null;
-        if ($language !== 'fa') {
+        if ($language !== $defaultLanguage) {
             $translatedSlug = $this->db->createCommand(
                 'SELECT entity_id FROM content_translation
                  WHERE entity_type = :type AND language = :language AND attribute = :attribute AND value = :value
@@ -41,13 +41,16 @@ final class PageRepository
 
         $page = $pageId === null
             ? $this->db->createCommand('SELECT * FROM page WHERE slug = :slug LIMIT 1', [':slug' => $slug])->queryOne()
-            : $this->db->createCommand('SELECT * FROM page WHERE id = :id LIMIT 1', [':id' => $pageId])->queryOne();
+            : $this->db->createCommand(
+                'SELECT * FROM page WHERE slug = :slug OR id = :translationId LIMIT 1',
+                [':slug' => $slug, ':translationId' => $pageId],
+            )->queryOne();
 
         if ($page === null || !$this->isPublic($page)) {
             return null;
         }
 
-        if ($language !== 'fa') {
+        if ($language !== $defaultLanguage) {
             $translations = $this->db->createCommand(
                 'SELECT attribute, value FROM content_translation
                  WHERE entity_type = :type AND entity_id = :id AND language = :language',
@@ -81,15 +84,30 @@ final class PageRepository
         }
 
         $page['translations'] = [];
+        $page['languageTranslations'] = [];
         foreach ($this->db->createCommand(
             'SELECT language, attribute, value FROM content_translation
-             WHERE entity_type = :type AND entity_id = :id AND language = :language',
-            [':type' => 'Page', ':id' => $id, ':language' => 'en'],
+             WHERE entity_type = :type AND entity_id = :id AND language IN (:fa, :en)',
+            [':type' => 'Page', ':id' => $id, ':fa' => 'fa', ':en' => 'en'],
         )->queryAll() as $row) {
-            $page['translations'][(string) $row['attribute']] = (string) $row['value'];
+            $language = (string) $row['language'];
+            $attribute = (string) $row['attribute'];
+            $value = (string) $row['value'];
+            $page['languageTranslations'][$language][$attribute] = $value;
+            if ($language === 'en') {
+                $page['translations'][$attribute] = $value;
+            }
         }
 
         return $page;
+    }
+
+    public function findFeaturedImage(int $id): ?array
+    {
+        return $this->db->createCommand(
+            "SELECT path, alt_text FROM media WHERE id = :id AND mime_type LIKE 'image/%' LIMIT 1",
+            [':id' => $id],
+        )->queryOne() ?: null;
     }
 
     public function save(int $id, PageEditForm $form, string $userId): void
@@ -254,8 +272,10 @@ final class PageRepository
         $publishAt = $page['publish_at'] === null ? null : (int) $page['publish_at'];
         $unpublishAt = $page['unpublish_at'] === null ? null : (int) $page['unpublish_at'];
 
-        return in_array($status, ['published', 'scheduled'], true)
-            && ($publishAt === null || $publishAt <= $now)
+        return (
+            ($status === 'published' && ($publishAt === null || $publishAt <= $now))
+            || ($status === 'scheduled' && $publishAt !== null && $publishAt <= $now)
+        )
             && ($unpublishAt === null || $unpublishAt > $now);
     }
 }

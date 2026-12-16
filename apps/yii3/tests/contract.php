@@ -32,10 +32,15 @@ function stage05ValidateTarget(): PDO
         throw new RuntimeException('Stage 05 fixtures may only use the dedicated MySQL instance on 127.0.0.1:13362.');
     }
 
-    return new PDO($dsn, $username, $password, [
+    $db = new PDO($dsn, $username, $password, [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
         PDO::ATTR_EMULATE_PREPARES => false,
     ]);
+    $actual = strtolower(rtrim(str_replace('\\', '/', (string) $db->query('SELECT @@datadir')->fetchColumn()), '/'));
+    if ($actual !== 'c:/users/admin/.copilot/session-state/da900383-237d-448e-b4ba-c60ebe7476f3/stage05-db') {
+        throw new RuntimeException('Unexpected isolated MySQL data directory.');
+    }
+    return $db;
 }
 
 function stage05CreateSchema(PDO $db, string $database): void
@@ -392,9 +397,9 @@ function stage05StopServer(mixed $process): void
     proc_close($process);
 }
 
-function stage05WaitForPage(string $baseUrl, string $path): void
+function stage05WaitForPage(string $baseUrl, string $path, int $timeoutSeconds = 15): void
 {
-    $deadline = microtime(true) + 15;
+    $deadline = microtime(true) + $timeoutSeconds;
     $lastStatus = '';
     $lastBody = '';
     do {
@@ -767,6 +772,11 @@ function stage05RunTarget(
     ];
 }
 
+// Share fixture and HTTP helpers without starting the original contract runner.
+if (defined('STAGE05_HELPERS_ONLY') && STAGE05_HELPERS_ONLY) {
+    return;
+}
+
 $adminDb = null;
 $databaseNames = [];
 $applicationUsers = [];
@@ -829,6 +839,7 @@ try {
             'STAGE05_DB_USER' => $yii3User,
             'STAGE05_DB_PASSWORD' => $yii3Password,
             'STAGE05_RUNTIME_PATH' => $yii3Runtime,
+            'STAGE07_COOKIE_KEY' => bin2hex(random_bytes(32)),
         ],
         $yii3Runtime . '/yii3-server.log',
     );
