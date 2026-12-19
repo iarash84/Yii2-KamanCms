@@ -8,6 +8,8 @@ use Kaman\Yii3\Config\AppErrorMiddleware;
 use Kaman\Yii3\Config\RuntimePath;
 use Kaman\Yii3\Config\SecurityHeadersMiddleware;
 use Kaman\Yii3\Content\AdminAuditMiddleware;
+use Kaman\Yii3\Content\AdminContentAction;
+use Kaman\Yii3\Content\AdminContentGuard;
 use Kaman\Yii3\Content\AdminPageGuard;
 use Kaman\Yii3\Content\PageAction;
 use Kaman\Yii3\Content\PageRepository;
@@ -226,6 +228,12 @@ $definitions += [
         ],
     ],
     AdminPageGuard::class => AdminPageGuard::class,
+    AdminContentAction::class => [
+        '__construct()' => [
+            'webroot' => getenv('STAGE10_WEBROOT') ?: dirname($rootPath, 2) . '/frontend/web',
+        ],
+    ],
+    AdminContentGuard::class => AdminContentGuard::class,
     AdminAuditMiddleware::class => AdminAuditMiddleware::class,
     CurrentIdentityMiddleware::class => CurrentIdentityMiddleware::class,
     SecurityHeadersMiddleware::class => SecurityHeadersMiddleware::class,
@@ -298,14 +306,56 @@ $definitions += [
             Route::methods(['GET', 'POST'], '/site/opportunity')->name('site-opportunity-site')->action([PublicFormsAction::class, 'handle']),
             Route::get('/page/view')->name('page-view-query')->action([PageAction::class, 'view']),
             Route::get('/{language:fa|en}/page/view')->name('page-view-localized-query')->action([PageAction::class, 'view']),
-            Route::get('/admin/page/update')
-                ->name('page-edit-form')
-                ->middleware(AdminPageGuard::class, AdminAuditMiddleware::class)
-                ->action([PageAction::class, 'edit']),
-            Route::post('/admin/page/update')
-                ->name('page-edit-submit')
-                ->middleware(AdminPageGuard::class, AdminAuditMiddleware::class)
-                ->action([PageAction::class, 'edit']),
+            ...(function (): array {
+                $adminRoutes = [];
+                $add = static function (array $methods, string $controller, string $action, ?string $name = null) use (&$adminRoutes): void {
+                    $suffix = in_array('POST', $methods, true) ? 'post' : 'get';
+                    $adminRoutes[] = Route::methods($methods, '/admin/' . $controller . '/' . $action)
+                        ->name($name ?? 'admin-' . $controller . '-' . $action . '-' . $suffix)
+                        ->middleware(AdminContentGuard::class, AdminAuditMiddleware::class)
+                        ->action([AdminContentAction::class, 'handle']);
+                };
+                $add(['GET'], 'page', 'index');
+                $add(['GET', 'POST'], 'page', 'create');
+                $add(['GET'], 'page', 'update', 'page-edit-form');
+                $add(['POST'], 'page', 'update', 'page-edit-submit');
+                $add(['POST'], 'page', 'delete');
+                $add(['GET', 'POST'], 'category', 'index');
+                $add(['GET', 'POST'], 'category', 'update');
+                $add(['POST'], 'category', 'delete');
+                $add(['GET'], 'blog', 'index');
+                $add(['GET'], 'blog', 'category');
+                $add(['GET'], 'blog', 'view');
+                $add(['GET', 'POST'], 'blog', 'create');
+                $add(['GET', 'POST'], 'blog', 'update');
+                $add(['POST'], 'blog', 'delete');
+                $add(['GET'], 'faqs', 'index');
+                $add(['GET', 'POST'], 'faqs', 'create');
+                $add(['GET', 'POST'], 'faqs', 'update');
+                $add(['POST'], 'faqs', 'delete');
+                $add(['POST'], 'faqs', 'reorder');
+                $add(['GET'], 'sample', 'index');
+                $add(['GET', 'POST'], 'sample', 'create');
+                $add(['GET', 'POST'], 'sample', 'update');
+                $add(['POST'], 'sample', 'delete');
+                $add(['GET'], 'menu', 'index');
+                $add(['GET', 'POST'], 'menu', 'create');
+                $add(['GET', 'POST'], 'menu', 'update');
+                $add(['POST'], 'menu', 'delete');
+                $add(['GET'], 'carousel', 'index');
+                $add(['GET', 'POST'], 'carousel', 'create');
+                $add(['GET', 'POST'], 'carousel', 'update');
+                $add(['POST'], 'carousel', 'delete');
+                $add(['POST'], 'carousel', 'reorder');
+                $add(['GET'], 'home-section', 'index');
+                $add(['GET', 'POST'], 'home-section', 'create');
+                $add(['GET', 'POST'], 'home-section', 'update');
+                $add(['POST'], 'home-section', 'delete');
+                $add(['POST'], 'home-section', 'organize');
+                $add(['GET'], 'dashboard', 'index');
+                $add(['POST'], 'dashboard', 'layout');
+                return $adminRoutes;
+            })(),
             Route::get('/{language:fa|en}/{slug:[a-z0-9][a-z0-9-]*}')
                 ->name('content-view')
                 ->action([PageAction::class, 'view']),

@@ -30,6 +30,11 @@ final class TemplateRenderer
         );
     }
 
+    public function renderPartial(string $view, array $parameters, string $locale): string
+    {
+        return $this->renderer->withLocale($locale)->renderPartialAsString($view, $parameters);
+    }
+
     public function render(string $view, array $parameters, string $locale): string
     {
         $layoutParameters = array_intersect_key(

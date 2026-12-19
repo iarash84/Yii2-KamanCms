@@ -241,8 +241,10 @@ $application = new Application([
 ]);
 
 // The test router runs from apps/yii3/tests, so Yii2 would infer the wrong @webroot.
-// Point it at the real frontend web root, as a normal deployment does.
-Yii::setAlias('@webroot', $frontendRoot . '/web');
+// Point it at the real frontend web root, as a normal deployment does, unless a test
+// supplies a dedicated isolated webroot for upload tests.
+$isolatedWebroot = getenv('STAGE10_WEBROOT') ?: '';
+Yii::setAlias('@webroot', $isolatedWebroot !== '' ? $isolatedWebroot : $frontendRoot . '/web');
 Yii::setAlias('@web', '');
 
 $application->run();

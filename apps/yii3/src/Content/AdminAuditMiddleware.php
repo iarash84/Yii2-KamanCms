@@ -11,6 +11,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 use Psr\Log\LoggerInterface;
 use Throwable;
 use Yiisoft\Db\Connection\ConnectionInterface;
+use Yiisoft\Router\CurrentRoute;
 use Yiisoft\User\CurrentUser;
 
 final class AdminAuditMiddleware implements MiddlewareInterface
@@ -19,6 +20,7 @@ final class AdminAuditMiddleware implements MiddlewareInterface
         private readonly ConnectionInterface $db,
         private readonly CurrentUser $currentUser,
         private readonly LoggerInterface $logger,
+        private readonly CurrentRoute $currentRoute,
     ) {
     }
 
@@ -26,17 +28,24 @@ final class AdminAuditMiddleware implements MiddlewareInterface
     {
         $response = $handler->handle($request);
 
+        $resolved = AdminRoute::resolve($this->currentRoute->getName());
+        if ($resolved === null) {
+            return $response;
+        }
+        [$controller, $action] = $resolved;
+        $route = 'admin/' . $controller . '/' . $action;
+
         try {
             $userId = $this->currentUser->getId();
             if ($userId !== null) {
-                $details = json_encode($request->getQueryParams(), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+                $details = json_encode(['query' => $request->getQueryParams()], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
                 $this->db->createCommand(
                     'INSERT INTO admin_audit (user_id, route, action, method, details, ip, user_agent, created_at)
                      VALUES (:user_id, :route, :action, :method, :details, :ip, :user_agent, :created_at)',
                     [
                         ':user_id' => $userId,
-                        ':route' => 'admin/page/update',
-                        ':action' => 'update',
+                        ':route' => $route,
+                        ':action' => $action,
                         ':method' => $request->getMethod(),
                         ':details' => $details,
                         ':ip' => $request->getServerParams()['REMOTE_ADDR'] ?? null,
@@ -48,7 +57,7 @@ final class AdminAuditMiddleware implements MiddlewareInterface
         } catch (Throwable $exception) {
             $this->logger->warning('Admin audit could not be recorded.', [
                 'exception' => $exception,
-                'route' => 'admin/page/update',
+                'route' => $route,
             ]);
         }
 
