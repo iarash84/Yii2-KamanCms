@@ -14,6 +14,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\StreamFactoryInterface;
 use Yiisoft\Csrf\CsrfTokenInterface;
 use Yiisoft\Router\CurrentRoute;
+use Yiisoft\Session\SessionInterface;
 use Yiisoft\Translator\TranslatorInterface;
 use Yiisoft\User\CurrentUser;
 
@@ -30,6 +31,7 @@ final class PublicSiteAction
         private readonly SystemSettings $settings,
         private readonly ResponseFactoryInterface $responses,
         private readonly StreamFactoryInterface $streams,
+        private readonly SessionInterface $session,
     ) {
     }
 
@@ -352,7 +354,7 @@ final class PublicSiteAction
         ], $this->locale($language)), $status);
     }
 
-    private function layout(
+    public function layout(
         ServerRequestInterface $request,
         string $language,
         string $defaultLanguage,
@@ -407,6 +409,9 @@ final class PublicSiteAction
             $footerLinks[] = ['label' => $this->t($text, $language), 'url' => $this->localUrl($path, $language)];
         }
         $breadcrumbs = $options['breadcrumbs'] ?? [];
+        $flash = $this->session->get('publicForm.flash');
+        $this->session->remove('publicForm.flash');
+        $flashMessages = is_array($flash) ? $flash : [];
         $direction = $language === 'fa' ? 'rtl' : 'ltr';
         $title = (string) ($options['pageTitle'] ?? $this->t('Website', $language));
         $labels = [];
@@ -415,7 +420,7 @@ final class PublicSiteAction
             'About', 'Contact', 'Request a service', 'Search', 'Color theme', 'System theme',
             'Site light', 'Site dark', 'Language', 'Admin panel', 'Edit profile', 'Change Password',
             'Logout', 'Breadcrumb', 'Social Network', 'Useful links', 'Admin login', 'Scroll to top',
-            'Job opportunity',
+            'Job opportunity', 'Close',
         ] as $message) {
             $labels[$message] = $this->t($message, $language);
         }
@@ -443,6 +448,7 @@ final class PublicSiteAction
             'settings' => $settings,
             'socialLinks' => $social,
             'breadcrumbs' => $breadcrumbs,
+            'flashMessages' => $flashMessages,
             'path' => $currentPath,
             'query' => $query,
             'year' => $this->formatYear(time()),
@@ -463,6 +469,9 @@ final class PublicSiteAction
             'site-about' => $prefix . '/about',
             'site-faqs' => $prefix . '/faqs',
             'site-sample' => $prefix . '/sample',
+            'site-contact' => $prefix . '/contact',
+            'site-order' => $prefix . '/order',
+            'site-opportunity' => $prefix . '/opportunity',
             'blog-index' => $prefix . '/blog',
             'blog-category' => $prefix . '/blog/category/' . (int) ($arguments['id'] ?? 0),
             'blog-view' => $prefix . '/blog/' . (int) ($arguments['id'] ?? 0)

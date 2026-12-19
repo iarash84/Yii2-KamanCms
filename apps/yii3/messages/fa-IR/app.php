@@ -530,11 +530,17 @@ $messages = [
     'Replace file' => 'تغییر فایل',
     'No resume attached' => 'رزومه‌ای پیوست نشده است',
     'View resume file' => 'مشاهده فایل رزومه',
+    '{attribute} cannot be blank.' => '{attribute} نمی‌تواند خالی باشد.',
+    '{attribute} is not a valid email address.' => '{attribute} یک آدرس ایمیل معتبر نیست.',
+    '{attribute} is not a valid URL.' => '{attribute} یک URL معتبر نیست.',
+    '{attribute} should contain at most {max} characters.' => '{attribute} حداکثر باید شامل {max} کارکتر باشد.',
+    'Only files with these extensions are allowed: {extensions}.' => 'فقط فایل‌های با این پسوندها مجاز هستند: {extensions}.',
+    'Only files with these MIME types are allowed: {mimeTypes}.' => 'فقط این نوع فایل‌ها مجاز می‌باشند: {mimeTypes}.',
+    'The file "{file}" is too big. Its size cannot exceed {formattedLimit}.' => 'حجم فایل "{file}" بسیار بیشتر می‌باشد. حجم آن نمی‌تواند از {formattedLimit} بیشتر باشد.',
 ];
 
 return array_replace($messages, [
     'What is {left} + {right}?' => 'حاصل {left} + {right} چیست؟',
-    'The verification answer is incorrect.' => 'پاسخ کد امنیتی نادرست است.',
     'Edit content page' => 'ویرایش صفحهٔ محتوا',
     'Cancel' => 'بازگشت',
     'Save' => 'ذخیره',

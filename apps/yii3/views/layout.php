@@ -140,6 +140,19 @@ $isGuest = (bool) ($layout['isGuest'] ?? true);
 <?php endforeach; ?>
 </ul>
                 <?php endif; ?>
+                <?php foreach (($layout['flashMessages'] ?? []) as $flashIndex => $flashMessage): ?>
+                    <?php
+                    $flashType = (string) ($flashMessage['type'] ?? 'info');
+                    $flashClasses = [
+                        'error' => 'd-alert d-alert-error alert-danger',
+                        'danger' => 'd-alert d-alert-error alert-danger',
+                        'success' => 'd-alert d-alert-success alert-success',
+                        'info' => 'd-alert d-alert-info alert-info',
+                        'warning' => 'd-alert d-alert-warning alert-warning',
+                    ][$flashType] ?? 'd-alert d-alert-info alert-info';
+                    ?>
+                    <div id="public-flash-<?= $escape($flashType) ?>-<?= (int) $flashIndex ?>" class="<?= $escape($flashClasses) ?>" role="<?= $flashType === 'error' ? 'alert' : 'status' ?>"><span><?= $escape((string) ($flashMessage['message'] ?? '')) ?></span><button type="button" class="d-btn d-btn-sm d-btn-circle d-btn-ghost alert-close" aria-label="<?= $escape($label('Close')) ?>" data-dismiss-alert>×</button></div>
+                <?php endforeach; ?>
                 <?= $content ?>
             </section>
         </div>

@@ -56,6 +56,8 @@ require $repositoryRoot . '/frontend/config/bootstrap.php';
 
 Yii::setAlias('@bower', $repositoryRoot . '/vendor/bower-asset');
 Yii::setAlias('@npm', $repositoryRoot . '/vendor/npm-asset');
+// Keep test uploads inside the isolated runtime, never the real storage directory.
+Yii::setAlias('@storage', $runtimePath . '/storage');
 
 $directories = [
     $runtimePath,
@@ -64,6 +66,7 @@ $directories = [
     $runtimePath . '/assets',
     $runtimePath . '/mail',
     $runtimePath . '/logs',
+    $runtimePath . '/storage/resumes',
 ];
 foreach ($directories as $directory) {
     if (!is_dir($directory) && !mkdir($directory, 0700, true) && !is_dir($directory)) {
@@ -75,6 +78,7 @@ $languages = [
     'fa' => ['yii' => $stage08Public ? 'fa_IR' : 'fa-IR', 'locale' => 'fa-IR', 'direction' => 'rtl', 'label' => 'فارسی', 'fallback' => 'en'],
     'en' => ['yii' => $stage08Public ? 'en_US' : 'en-US', 'locale' => 'en-US', 'direction' => 'ltr', 'label' => 'English', 'fallback' => 'fa'],
 ];
+$commonParams = require $repositoryRoot . '/common/config/params.php';
 
 $application = new Application([
     'id' => 'stage05-yii2-baseline',
@@ -195,6 +199,10 @@ $application = new Application([
             'cachePath' => $runtimePath . '/cache',
             'keyPrefix' => 'stage05-yii2-',
         ],
+        'mutex' => [
+            'class' => yii\mutex\FileMutex::class,
+            'mutexPath' => $runtimePath . '/mutex',
+        ],
         'assetManager' => [
             'basePath' => $runtimePath . '/assets',
             'baseUrl' => '/assets',
@@ -225,11 +233,11 @@ $application = new Application([
             'errorAction' => 'site/error',
         ],
     ],
-    'params' => [
+    'params' => array_merge($commonParams, [
         'languages' => $languages,
         'defaultLanguage' => 'fa',
         'adminLanguage' => 'fa',
-    ],
+    ]),
 ]);
 
 // The test router runs from apps/yii3/tests, so Yii2 would infer the wrong @webroot.

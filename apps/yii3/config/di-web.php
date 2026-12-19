@@ -11,6 +11,7 @@ use Kaman\Yii3\Content\AdminAuditMiddleware;
 use Kaman\Yii3\Content\AdminPageGuard;
 use Kaman\Yii3\Content\PageAction;
 use Kaman\Yii3\Content\PageRepository;
+use Kaman\Yii3\Content\PublicFormsAction;
 use Kaman\Yii3\Content\PublicHtml;
 use Kaman\Yii3\Content\PublicSiteAction;
 use Kaman\Yii3\Content\PublicSiteRepository;
@@ -203,6 +204,13 @@ $definitions += [
         '__construct()' => ['directory' => $runtimePath . '/mail'],
     ],
     Kaman\Yii3\Web\AuthLimiter::class => Kaman\Yii3\Web\AuthLimiter::class,
+    Kaman\Yii3\Web\PublicRateLimiter::class => Kaman\Yii3\Web\PublicRateLimiter::class,
+    Kaman\Yii3\Web\FormNotifier::class => Kaman\Yii3\Web\FormNotifier::class,
+    PublicFormsAction::class => [
+        '__construct()' => [
+            'resumePath' => getenv('STAGE07_RESUME_PATH') ?: dirname($rootPath, 2) . '/storage/resumes',
+        ],
+    ],
     Kaman\Yii3\Web\HttpAuth::class => [
         '__construct()' => [
             'cookieKey' => getenv('STAGE07_COOKIE_KEY') ?: throw new RuntimeException('STAGE07_COOKIE_KEY must be configured explicitly.'),
@@ -279,6 +287,15 @@ $definitions += [
             Route::get('/search/index')->name('search-legacy-index')->action([PublicSiteAction::class, 'handle']),
             Route::get('/{language:fa|en}/search')->name('search-localized')->action([PublicSiteAction::class, 'handle']),
             Route::get('/{language:fa|en}/search/index')->name('search-localized-index')->action([PublicSiteAction::class, 'handle']),
+            Route::methods(['GET', 'POST'], '/{language:fa|en}/contact')->name('site-contact')->action([PublicFormsAction::class, 'handle']),
+            Route::methods(['GET', 'POST'], '/contact')->name('site-contact-root')->action([PublicFormsAction::class, 'handle']),
+            Route::methods(['GET', 'POST'], '/site/contact')->name('site-contact-site')->action([PublicFormsAction::class, 'handle']),
+            Route::methods(['GET', 'POST'], '/{language:fa|en}/order')->name('site-order')->action([PublicFormsAction::class, 'handle']),
+            Route::methods(['GET', 'POST'], '/order')->name('site-order-root')->action([PublicFormsAction::class, 'handle']),
+            Route::methods(['GET', 'POST'], '/site/order')->name('site-order-site')->action([PublicFormsAction::class, 'handle']),
+            Route::methods(['GET', 'POST'], '/{language:fa|en}/opportunity')->name('site-opportunity')->action([PublicFormsAction::class, 'handle']),
+            Route::methods(['GET', 'POST'], '/opportunity')->name('site-opportunity-root')->action([PublicFormsAction::class, 'handle']),
+            Route::methods(['GET', 'POST'], '/site/opportunity')->name('site-opportunity-site')->action([PublicFormsAction::class, 'handle']),
             Route::get('/page/view')->name('page-view-query')->action([PageAction::class, 'view']),
             Route::get('/{language:fa|en}/page/view')->name('page-view-localized-query')->action([PageAction::class, 'view']),
             Route::get('/admin/page/update')
