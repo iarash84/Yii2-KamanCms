@@ -14,4 +14,9 @@ if ($file !== false && $publicRoot !== false && is_file($file)
     return false;
 }
 
+if ($path === '/install.php') {
+    require __DIR__ . '/install.php';
+    return true;
+}
+
 require __DIR__ . '/index.php';

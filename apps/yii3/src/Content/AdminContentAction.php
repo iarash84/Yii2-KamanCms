@@ -1095,6 +1095,18 @@ final class AdminContentAction
             'csrfToken' => $this->csrfToken->getValue(),
             'shell' => $this->adminShell('dashboard'),
             'labels' => ['Admin panel' => $this->t('Admin panel'), 'Logout' => $this->t('Logout')],
+            'analyticsLabels' => [
+                'Audience overview' => $this->t('Audience overview'),
+                'Unique visitors' => $this->t('Unique visitors'),
+                'Page views' => $this->t('Page views'),
+                'New inquiries' => $this->t('New inquiries'),
+                'Pages per visitor' => $this->t('Pages per visitor'),
+                'Visitor-to-inquiry rate' => $this->t('Visitor-to-inquiry rate'),
+                'Last {days} days' => $this->t('Last {days} days', ['days' => 30]),
+                'Daily page views' => $this->t('Daily page views'),
+                'Most visited pages' => $this->t('Most visited pages'),
+                'No visitor data has been recorded yet.' => $this->t('No visitor data has been recorded yet.'),
+            ],
             'widgetLabels' => [
                 'metrics' => $this->t('Site statistics'),
                 'analytics' => $this->t('Visitor analytics'),
@@ -1134,6 +1146,7 @@ final class AdminContentAction
                 'environment' => strtoupper((string) (getenv('APP_ENV') ?: 'prod')),
             ],
             'analyticsAvailable' => $can('viewAnalytics'),
+            'analytics' => $can('viewAnalytics') ? (new VisitorReport($this->db))->dashboard(30) : null,
             'quickLinkPermissions' => [
                 'create_post' => $can('manageContent'),
                 'create_sample' => $can('manageContent'),

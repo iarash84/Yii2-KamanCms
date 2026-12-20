@@ -24,6 +24,7 @@ Thumbs.db
 /apps/*/vendor/
 /apps/*/node_modules/
 /apps/*/runtime/
+/apps/*/storage/
 /apps/*/.env
 /apps/*/.env.*
 !/apps/*/.env.example

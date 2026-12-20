@@ -53,7 +53,59 @@ require __DIR__ . '/_shell-open.php';
                 <?php endforeach; ?>
             </div>
         <?php elseif ($widget === 'analytics'): ?>
-            <p class="analytics-status"><?= $counts['contacts'] !== null ? 'موجود' : 'ناموجود' ?></p>
+            <?php $analyticsLabels = is_array($analyticsLabels ?? null) ? $analyticsLabels : []; ?>
+            <?php $analytics = is_array($analytics ?? null) ? $analytics : null; ?>
+            <?php if ($analytics === null): ?>
+                <p class="analytics-status"><?= $e((string) ($analyticsLabels['No visitor data has been recorded yet.'] ?? '')) ?></p>
+            <?php else: ?>
+                <?php $maxDaily = max(1, ...array_map(static fn(array $row): int => (int) $row['page_views'], $analytics['daily'] ?: [['page_views' => 0]])); ?>
+                <section class="analytics-panel" data-analytics-totals="<?= $e(json_encode($analytics['totals'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) ?>">
+                    <div class="dashboard-section-title analytics-heading">
+                        <div><p class="text-overline"><?= $e((string) ($analyticsLabels['Audience overview'] ?? '')) ?></p><h2><?= $e((string) ($widgetLabels['analytics'] ?? '')) ?></h2></div>
+                        <span class="status-pill"><?= $e(str_replace('{days}', (string) $analytics['days'], (string) ($analyticsLabels['Last {days} days'] ?? ''))) ?></span>
+                    </div>
+                    <div class="analytics-summary">
+                        <?php foreach (['visitors' => 'Unique visitors', 'page_views' => 'Page views', 'inquiries' => 'New inquiries'] as $key => $labelKey): ?>
+                            <?php $trend = $analytics['trend'][$key] ?? 0; ?>
+                            <article class="card analytics-kpi" data-analytics-kpi="<?= $e($key) ?>">
+                                <div><span><?= $e((string) ($analyticsLabels[$labelKey] ?? $labelKey)) ?></span><strong><?= $e(number_format((float) $analytics['totals'][$key], 0, '.', ',')) ?></strong></div>
+                                <small class="trend <?= $trend < 0 ? 'is-down' : 'is-up' ?>"><?= $trend >= 0 ? '↑' : '↓' ?> <?= $e((string) abs($trend)) ?>%</small>
+                            </article>
+                        <?php endforeach; ?>
+                        <article class="card analytics-kpi">
+                            <div><span><?= $e((string) ($analyticsLabels['Pages per visitor'] ?? '')) ?></span><strong><?= $e($analytics['totals']['visitors'] > 0 ? number_format($analytics['totals']['page_views'] / $analytics['totals']['visitors'], 1, '.', ',') : '0') ?></strong></div>
+                        </article>
+                        <article class="card analytics-kpi analytics-kpi-focus">
+                            <div><span><?= $e((string) ($analyticsLabels['Visitor-to-inquiry rate'] ?? '')) ?></span><strong><?= $e(number_format((float) $analytics['totals']['inquiry_rate'], 1, '.', ',')) ?>%</strong></div>
+                        </article>
+                    </div>
+                    <?php if ($analytics['daily']): ?>
+                        <div class="analytics-chart card" aria-label="<?= $e((string) ($analyticsLabels['Daily page views'] ?? '')) ?>">
+                            <div class="bar-chart" data-analytics-daily>
+                                <?php foreach ($analytics['daily'] as $day): ?>
+                                    <div class="bar-column" title="<?= $e((string) $day['visit_date'] . ': ' . (int) $day['page_views']) ?>">
+                                        <span class="bar-value"><?= (int) $day['page_views'] ?></span>
+                                        <span class="bar" style="height: <?= max(4, ((int) $day['page_views'] / $maxDaily) * 100) ?>%"></span>
+                                        <small><?= $e(substr((string) $day['visit_date'], 5)) ?></small>
+                                    </div>
+                                <?php endforeach; ?>
+                            </div>
+                        </div>
+                    <?php else: ?>
+                        <p class="empty-state"><?= $e((string) ($analyticsLabels['No visitor data has been recorded yet.'] ?? '')) ?></p>
+                    <?php endif; ?>
+                    <?php if ($analytics['pages']): ?>
+                        <section class="card" data-analytics-pages>
+                            <h3><?= $e((string) ($analyticsLabels['Most visited pages'] ?? '')) ?></h3>
+                            <ul class="activity-list">
+                                <?php foreach ($analytics['pages'] as $page): ?>
+                                    <li><strong class="ltr"><?= $e((string) $page['path']) ?></strong> — <?= (int) $page['page_views'] ?> / <?= (int) $page['visitors'] ?></li>
+                                <?php endforeach; ?>
+                            </ul>
+                        </section>
+                    <?php endif; ?>
+                </section>
+            <?php endif; ?>
         <?php elseif ($widget === 'quick_actions'): ?>
             <div class="action-row quick-action-tiles">
                 <?php foreach (($quickLinkPermissions ?? []) as $link => $allowed): ?>

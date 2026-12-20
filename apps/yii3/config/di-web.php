@@ -7,7 +7,9 @@ use Kaman\Yii3\Auth\NullEventDispatcher;
 use Kaman\Yii3\Config\AppErrorMiddleware;
 use Kaman\Yii3\Config\RuntimePath;
 use Kaman\Yii3\Config\SecurityHeadersMiddleware;
+use Kaman\Yii3\Console\AnalyticsQueue;
 use Kaman\Yii3\Content\AdminAuditMiddleware;
+use Kaman\Yii3\Content\AnalyticsMiddleware;
 use Kaman\Yii3\Content\AdminContentAction;
 use Kaman\Yii3\Content\AdminContentGuard;
 use Kaman\Yii3\Content\AdminOperationsAction;
@@ -144,6 +146,7 @@ $definitions += [
     ],
     Driver::class => static fn() => Kaman\Yii3\Infrastructure\Database::driver(),
     Kaman\Yii3\Infrastructure\FileCache::class => static fn() => new Kaman\Yii3\Infrastructure\FileCache($runtimePath),
+    AnalyticsQueue::class => static fn() => AnalyticsQueue::fromEnvironment($rootPath),
     Kaman\Yii3\Infrastructure\FileLock::class => static fn() => new Kaman\Yii3\Infrastructure\FileLock($runtimePath),
     Kaman\Yii3\Infrastructure\SystemSettings::class => Kaman\Yii3\Infrastructure\SystemSettings::class,
     IdentityRepositoryInterface::class => IdentityRepository::class,
@@ -200,7 +203,7 @@ $definitions += [
     ],
     Kaman\Yii3\Content\PublicMediaAction::class => [
         '__construct()' => [
-    'directory' => getenv('STAGE08_PUBLIC_UPLOAD_PATH') ?: dirname($rootPath, 2) . '/frontend/web/upload',
+    'directory' => getenv('STAGE08_PUBLIC_UPLOAD_PATH') ?: $rootPath . '/public/upload',
         ],
     ],
     Symfony\Component\Mailer\MailerInterface::class => [
@@ -212,12 +215,12 @@ $definitions += [
     Kaman\Yii3\Web\FormNotifier::class => Kaman\Yii3\Web\FormNotifier::class,
     PublicFormsAction::class => [
         '__construct()' => [
-            'resumePath' => getenv('STAGE07_RESUME_PATH') ?: dirname($rootPath, 2) . '/storage/resumes',
+            'resumePath' => getenv('STAGE07_RESUME_PATH') ?: $rootPath . '/storage/resumes',
         ],
     ],
     Kaman\Yii3\Web\HttpAuth::class => [
         '__construct()' => [
-            'cookieKey' => getenv('STAGE07_COOKIE_KEY') ?: throw new RuntimeException('STAGE07_COOKIE_KEY must be configured explicitly.'),
+            'cookieKey' => getenv('STAGE07_COOKIE_KEY') ?: (getenv('APP_COOKIE_VALIDATION_KEY') ?: throw new RuntimeException('STAGE07_COOKIE_KEY or APP_COOKIE_VALIDATION_KEY must be configured explicitly.')),
             'secure' => getenv('STAGE07_SECURE_COOKIES') === '1',
         ],
     ],
@@ -226,25 +229,25 @@ $definitions += [
     Kaman\Yii3\Rbac\RouteAuthorization::class => Kaman\Yii3\Rbac\RouteAuthorization::class,
     Kaman\Yii3\Security\ResumeAction::class => [
         '__construct()' => [
-            'resumePath' => getenv('STAGE07_RESUME_PATH') ?: dirname($rootPath, 2) . '/storage/resumes',
+            'resumePath' => getenv('STAGE07_RESUME_PATH') ?: $rootPath . '/storage/resumes',
         ],
     ],
     AdminPageGuard::class => AdminPageGuard::class,
     AdminContentAction::class => [
         '__construct()' => [
-            'webroot' => getenv('STAGE10_WEBROOT') ?: dirname($rootPath, 2) . '/frontend/web',
+            'webroot' => getenv('STAGE10_WEBROOT') ?: $rootPath . '/public',
         ],
     ],
     MediaStorage::class => [
         '__construct()' => [
-            'webroot' => getenv('STAGE10_WEBROOT') ?: dirname($rootPath, 2) . '/frontend/web',
+            'webroot' => getenv('STAGE10_WEBROOT') ?: $rootPath . '/public',
         ],
     ],
     Kaman\Yii3\Infrastructure\BackupService::class => Kaman\Yii3\Infrastructure\BackupService::class,
     AdminOperationsAction::class => [
         '__construct()' => [
-            'webroot' => getenv('STAGE10_WEBROOT') ?: dirname($rootPath, 2) . '/frontend/web',
-            'resumePath' => getenv('STAGE07_RESUME_PATH') ?: dirname($rootPath, 2) . '/storage/resumes',
+            'webroot' => getenv('STAGE10_WEBROOT') ?: $rootPath . '/public',
+            'resumePath' => getenv('STAGE07_RESUME_PATH') ?: $rootPath . '/storage/resumes',
             'runtimePath' => $runtimePath,
         ],
     ],
@@ -422,6 +425,7 @@ $definitions += [
             CurrentIdentityMiddleware::class,
             Kaman\Yii3\Web\MaintenanceMiddleware::class,
             CsrfTokenMiddleware::class,
+            AnalyticsMiddleware::class,
             Yiisoft\Router\Middleware\Router::class,
         ]],
     ],
