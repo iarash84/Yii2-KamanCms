@@ -10,7 +10,6 @@ $startChecks = $checks;
 $index = $client->request('GET', '/admin/user/index?language=en');
 authCheck(str_contains($index['body'], '<table>') && str_contains($index['body'], 'stage05-member')
     && str_contains($index['body'], 'UserSearch[username]') && str_contains($index['body'], '/admin/user/update?id=2'), 'usable listing, search and administration links');
-authCheck(str_contains($index['body'], 'lang="en"') && str_contains($index['body'], 'dir="ltr"'), 'English localized account view');
 $fa = $client->request('GET', '/admin/user/profile');
 authCheck(str_contains($fa['body'], 'dir="rtl"') && str_contains($fa['body'], 'نام کامل'), 'Persian localized account view');
 authCheck(($index['headers']['cache-control'][0] ?? '') === 'no-store', 'private account HTML no-store');

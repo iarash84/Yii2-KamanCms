@@ -83,15 +83,17 @@ try {
     $admin->exec("ALTER TABLE `$name`.user ADD avatar VARCHAR(255), ADD job_title VARCHAR(120), ADD phone VARCHAR(32), ADD location VARCHAR(160), ADD website VARCHAR(255), ADD bio TEXT");
     $admin->exec("ALTER TABLE `$name`.auth_assignment MODIFY user_id INT UNSIGNED NOT NULL");
     $admin->exec("CREATE TABLE `$name`.system_setting (`key` VARCHAR(100) PRIMARY KEY, value TEXT, is_secret TINYINT NOT NULL DEFAULT 0)");
+    $admin->exec("CREATE TABLE `$name`.site_setting (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, user_id INT UNSIGNED NULL, type VARCHAR(32) NULL, content TEXT NULL, updated_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP)");
+    $admin->exec("CREATE TABLE `$name`.menu_item (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, parent_id INT UNSIGNED NULL, label VARCHAR(120) NOT NULL, url VARCHAR(500) NOT NULL, location VARCHAR(32) NOT NULL, sort_order INT NOT NULL DEFAULT 0, status TINYINT NOT NULL DEFAULT 1)");
     $admin->exec("INSERT INTO `$name`.auth_item (name,type) VALUES ('manageUsers',2)");
     $admin->exec("INSERT INTO `$name`.auth_item_child (parent,child) VALUES ('admin','manageUsers')");
-    $admin->exec("CREATE TABLE `$name`.opportunity (id INT UNSIGNED PRIMARY KEY, resume VARCHAR(255) NULL)");
+    $admin->exec("CREATE TABLE `$name`.opportunity_submission (id INT UNSIGNED PRIMARY KEY, resume VARCHAR(255) NULL)");
     $admin->exec("INSERT INTO `$name`.auth_item (name,type) VALUES ('downloadResumes',2),('viewSubmissions',2)");
     mkdir($runtime . '/resumes', 0700);
     $pdf = "%PDF-1.4\nSynthetic stage07 resume only\n%%EOF\n";
     file_put_contents($runtime . '/resumes/' . str_repeat('a', 40) . '.pdf', $pdf);
     file_put_contents($runtime . '/outside.pdf', 'OUTSIDE PRIVATE ROOT');
-    $admin->exec("INSERT INTO `$name`.opportunity (id,resume) VALUES (1,'" . str_repeat('a', 40) . ".pdf')");
+    $admin->exec("INSERT INTO `$name`.opportunity_submission (id,resume) VALUES (1,'" . str_repeat('a', 40) . ".pdf')");
     stage05CreateAppUser($admin, $appUser, $appPassword, $name);
     $environment = ['STAGE05_DB_HOST' => '127.0.0.1', 'STAGE05_DB_PORT' => '13362', 'STAGE05_DB_NAME' => $name,
         'STAGE05_DB_USER' => $appUser, 'STAGE05_DB_PASSWORD' => $appPassword, 'STAGE05_RUNTIME_PATH' => $runtime,
@@ -173,18 +175,18 @@ try {
     }
     authCheck($client->request('GET', '/admin/opportunity/download?id[]=1')['status'] === 404, 'resume array ID');
     foreach (['../outside.pdf', '..\\outside.pdf', '/outside.pdf', 'C:\\outside.pdf', 'file.pdf:stream', '.', '', 'missing.pdf', 'file.php'] as $badName) {
-        $admin->exec("UPDATE `$name`.opportunity SET resume=" . $admin->quote($badName) . ' WHERE id=1');
+        $admin->exec("UPDATE `$name`.opportunity_submission SET resume=" . $admin->quote($badName) . ' WHERE id=1');
         $denied = $client->request('GET', $downloadPath);
         authCheck($denied['status'] === 404 && !str_contains($denied['body'], 'OUTSIDE'), 'resume unsafe/missing stored path ' . $badName);
     }
-    $admin->exec("UPDATE `$name`.opportunity SET resume='" . str_repeat('a', 40) . ".pdf' WHERE id=1");
+    $admin->exec("UPDATE `$name`.opportunity_submission SET resume='" . str_repeat('a', 40) . ".pdf' WHERE id=1");
     authCheck($client->request('POST', $downloadPath, ['_csrf' => $csrf])['status'] === 405, 'resume download GET only');
     $link = $runtime . '/resumes/link.pdf';
     if (@symlink($runtime . '/outside.pdf', $link)) {
-        $admin->exec("UPDATE `$name`.opportunity SET resume='link.pdf' WHERE id=1");
+        $admin->exec("UPDATE `$name`.opportunity_submission SET resume='link.pdf' WHERE id=1");
         authCheck($client->request('GET', $downloadPath)['status'] === 404, 'resume symlink escape denied over HTTP');
         unlink($link);
-        $admin->exec("UPDATE `$name`.opportunity SET resume='" . str_repeat('a', 40) . ".pdf' WHERE id=1");
+        $admin->exec("UPDATE `$name`.opportunity_submission SET resume='" . str_repeat('a', 40) . ".pdf' WHERE id=1");
     } else {
         echo "SKIP: HTTP symlink escape fixture: Windows symlink privilege unavailable; canonical containment remains enforced.\n";
     }

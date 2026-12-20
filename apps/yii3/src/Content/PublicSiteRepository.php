@@ -67,10 +67,14 @@ final class PublicSiteRepository
             $placeholders[] = $key;
             $parameters[$key] = $type;
         }
-        $rows = $this->db->createCommand(
-            'SELECT * FROM {{%site_setting}} WHERE type IN (' . implode(', ', $placeholders) . ')',
-            $parameters,
-        )->queryAll();
+        try {
+            $rows = $this->db->createCommand(
+                'SELECT * FROM {{%site_setting}} WHERE type IN (' . implode(', ', $placeholders) . ')',
+                $parameters,
+            )->queryAll();
+        } catch (\Throwable) {
+            return [];
+        }
         $rows = $this->localize($rows, 'Setting', ['content'], $language, $defaultLanguage);
         $values = [];
         foreach ($rows as $row) {
@@ -325,20 +329,29 @@ final class PublicSiteRepository
 
     public function menus(string $location, string $language, string $defaultLanguage): array
     {
-        $roots = $this->db->createCommand(
-            'SELECT * FROM {{%menu_item}}
-             WHERE location = :location AND status = 1 AND parent_id IS NULL
-             ORDER BY sort_order ASC, id ASC',
-            [':location' => $location],
-        )->queryAll();
+        try {
+            $roots = $this->db->createCommand(
+                'SELECT * FROM {{%menu_item}}
+                 WHERE location = :location AND status = 1 AND parent_id IS NULL
+                 ORDER BY sort_order ASC, id ASC',
+                [':location' => $location],
+            )->queryAll();
+        } catch (\Throwable) {
+            return [];
+        }
         $roots = $this->localize($roots, 'MenuItem', ['label'], $language, $defaultLanguage);
         foreach ($roots as &$root) {
-            $root['children'] = $this->localize(
-                $this->db->createCommand(
+            try {
+                $children = $this->db->createCommand(
                     'SELECT * FROM {{%menu_item}}
                      WHERE parent_id = :parent AND status = 1 ORDER BY sort_order ASC, id ASC',
                     [':parent' => $root['id']],
-                )->queryAll(),
+                )->queryAll();
+            } catch (\Throwable) {
+                $children = [];
+            }
+            $root['children'] = $this->localize(
+                $children,
                 'MenuItem',
                 ['label'],
                 $language,

@@ -121,9 +121,11 @@ try {
     foreach (RouteAuthorization::ACTIONS as $controller => $actions) {
         $file = dirname(__DIR__, 3) . '/frontend/modules/admin/controllers/' . str_replace(' ', '', ucwords(str_replace('-', ' ', $controller))) . 'Controller.php';
         preg_match_all('/public function action([A-Z][A-Za-z0-9]*)\(/', file_get_contents($file), $matches);
+        // Some Yii3 actions are pseudo-actions handled inside a Yii2 action (documented divergence).
+        $pseudoActions = ['media' => ['update-alt']];
         $actualActions = array_map(static fn(string $a): string => strtolower((string) preg_replace('/(?<!^)[A-Z]/', '-$0', $a)), $matches[1]);
         sort($actualActions);
-        $expectedActions = $actions;
+        $expectedActions = array_values(array_diff($actions, $pseudoActions[$controller] ?? []));
         sort($expectedActions);
         rbacCheck($actualActions === $expectedActions, 'all current controller actions covered: ' . $controller);
         foreach ($actions as $action) {

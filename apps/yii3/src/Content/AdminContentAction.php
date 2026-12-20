@@ -1291,10 +1291,14 @@ final class AdminContentAction
 
     private function systemSetting(string $key, string $default): string
     {
-        $value = $this->db->createCommand(
-            'SELECT value FROM {{%system_setting}} WHERE `key` = :key LIMIT 1',
-            [':key' => $key],
-        )->queryScalar();
+        try {
+            $value = $this->db->createCommand(
+                'SELECT value FROM {{%system_setting}} WHERE `key` = :key LIMIT 1',
+                [':key' => $key],
+            )->queryScalar();
+        } catch (\Throwable) {
+            return $default;
+        }
 
         return $value === false || $value === null ? $default : (string) $value;
     }
@@ -1431,19 +1435,19 @@ final class AdminContentAction
 
         switch ($controller) {
             case 'page':
-                if (trim($data['title']) === '') {
+                if (trim((string) ($data['title'] ?? '')) === '') {
                     $errors[] = $blank('Page title');
-                } elseif (mb_strlen($data['title']) > 255) {
+                } elseif (mb_strlen((string) ($data['title'] ?? '')) > 255) {
                     $errors[] = $t('{attribute} should contain at most {max} characters.', ['attribute' => $this->t('Page title'), 'max' => 255]);
                 }
-                if (trim($data['slug']) === '') {
+                if (trim((string) ($data['slug'] ?? '')) === '') {
                     $errors[] = $blank('Slug');
                 }
                 if (!in_array($data['status'], ['draft', 'published', 'scheduled'], true)) {
                     $errors[] = $t('Publication status is invalid.');
                 }
-                if (trim($data['slug']) !== '') {
-                    $slug = trim($data['slug']);
+                if (trim((string) ($data['slug'] ?? '')) !== '') {
+                    $slug = trim((string) ($data['slug'] ?? ''));
                     if (!preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $slug)) {
                         $errors[] = $t('Use lowercase Latin letters, numbers and hyphens only.');
                     } elseif (in_array($slug, self::RESERVED_SLUGS, true)) {
@@ -1458,17 +1462,17 @@ final class AdminContentAction
                         }
                     }
                 }
-                if (mb_strlen($data['slug']) > 180) {
+                if (mb_strlen((string) ($data['slug'] ?? '')) > 180) {
                     $errors[] = $t('{attribute} should contain at most {max} characters.', ['attribute' => $this->t('Slug'), 'max' => 180]);
                 }
-                if (mb_strlen($data['seo_title']) > 255 || mb_strlen($data['seo_description']) > 320
-                    || mb_strlen($data['seo_keywords']) > 500 || mb_strlen($data['canonical_url']) > 500) {
+                if (mb_strlen((string) ($data['seo_title'] ?? '')) > 255 || mb_strlen((string) ($data['seo_description'] ?? '')) > 320
+                    || mb_strlen((string) ($data['seo_keywords'] ?? '')) > 500 || mb_strlen((string) ($data['canonical_url'] ?? '')) > 500) {
                     $errors[] = $t('One of the SEO fields is too long.');
                 }
                 if (!in_array($data['robots'], ['index,follow', 'noindex,follow', 'noindex,nofollow'], true)) {
                     $errors[] = $t('Robots directive is invalid.');
                 }
-                if (trim($data['canonical_url']) !== '') {
+                if (trim((string) ($data['canonical_url'] ?? '')) !== '') {
                     $scheme = parse_url($data['canonical_url'], PHP_URL_SCHEME);
                     if (!filter_var($data['canonical_url'], FILTER_VALIDATE_URL)
                         || !in_array(strtolower((string) $scheme), ['http', 'https'], true)) {
@@ -1491,16 +1495,16 @@ final class AdminContentAction
                 }
                 break;
             case 'category':
-                if (trim($data['title']) === '') {
+                if (trim((string) ($data['title'] ?? '')) === '') {
                     $errors[] = $blank('Title');
-                } elseif (mb_strlen($data['title']) > 255) {
+                } elseif (mb_strlen((string) ($data['title'] ?? '')) > 255) {
                     $errors[] = $t('{attribute} should contain at most {max} characters.', ['attribute' => $this->t('Title'), 'max' => 255]);
                 }
                 break;
             case 'blog':
-                if (trim($data['title']) === '') {
+                if (trim((string) ($data['title'] ?? '')) === '') {
                     $errors[] = $blank('Title');
-                } elseif (mb_strlen($data['title']) > 255) {
+                } elseif (mb_strlen((string) ($data['title'] ?? '')) > 255) {
                     $errors[] = $t('{attribute} should contain at most {max} characters.', ['attribute' => $this->t('Title'), 'max' => 255]);
                 }
                 if (trim((string) $data['category_id']) === '') {
@@ -1508,43 +1512,43 @@ final class AdminContentAction
                 } elseif (!preg_match('/^-?\d+$/', (string) $data['category_id']) || (int) $data['category_id'] < 1) {
                     $errors[] = $t('Category must be an integer.');
                 }
-                if (mb_strlen($data['keywords']) > 255) {
+                if (mb_strlen((string) ($data['keywords'] ?? '')) > 255) {
                     $errors[] = $t('{attribute} should contain at most {max} characters.', ['attribute' => $this->t('Key Word'), 'max' => 255]);
                 }
-                if (mb_strlen($data['hashtags']) > 500) {
+                if (mb_strlen((string) ($data['hashtags'] ?? '')) > 500) {
                     $errors[] = $t('{attribute} should contain at most {max} characters.', ['attribute' => $this->t('Hashtags'), 'max' => 500]);
                 }
                 break;
             case 'faqs':
-                if (trim($data['question']) === '') {
+                if (trim((string) ($data['question'] ?? '')) === '') {
                     $errors[] = $blank('Question');
-                } elseif (mb_strlen($data['question']) > 150) {
+                } elseif (mb_strlen((string) ($data['question'] ?? '')) > 150) {
                     $errors[] = $t('{attribute} should contain at most {max} characters.', ['attribute' => $this->t('Question'), 'max' => 150]);
                 }
-                if (trim($data['answer']) === '') {
+                if (trim((string) ($data['answer'] ?? '')) === '') {
                     $errors[] = $blank('Respons');
                 }
                 break;
             case 'sample':
-                if (mb_strlen($data['title']) > 150) {
+                if (mb_strlen((string) ($data['title'] ?? '')) > 150) {
                     $errors[] = $t('{attribute} should contain at most {max} characters.', ['attribute' => $this->t('Title'), 'max' => 150]);
                 }
-                if (mb_strlen($data['link_url']) > 255 || mb_strlen($data['image'] ?? '') > 255) {
+                if (mb_strlen((string) ($data['link_url'] ?? '')) > 255 || mb_strlen((string) ($data['image'] ?? '')) > 255) {
                     $errors[] = $t('One of the sample fields is too long.');
                 }
-                if (mb_strlen($data['link_label']) > 100) {
+                if (mb_strlen((string) ($data['link_label'] ?? '')) > 100) {
                     $errors[] = $t('{attribute} should contain at most {max} characters.', ['attribute' => $this->t('Url Display Name'), 'max' => 100]);
                 }
                 break;
             case 'menu':
-                if (trim($data['label']) === '') {
+                if (trim((string) ($data['label'] ?? '')) === '') {
                     $errors[] = $blank('Menu label');
-                } elseif (mb_strlen($data['label']) > 120) {
+                } elseif (mb_strlen((string) ($data['label'] ?? '')) > 120) {
                     $errors[] = $t('{attribute} should contain at most {max} characters.', ['attribute' => $this->t('Menu label'), 'max' => 120]);
                 }
-                if (trim($data['url']) === '') {
+                if (trim((string) ($data['url'] ?? '')) === '') {
                     $errors[] = $blank('Menu URL');
-                } elseif (mb_strlen($data['url']) > 500) {
+                } elseif (mb_strlen((string) ($data['url'] ?? '')) > 500) {
                     $errors[] = $t('{attribute} should contain at most {max} characters.', ['attribute' => $this->t('Menu URL'), 'max' => 500]);
                 }
                 if ($data['location'] === '') {
@@ -1557,7 +1561,7 @@ final class AdminContentAction
                 } elseif (!in_array($data['target'], ['_self', '_blank'], true)) {
                     $errors[] = $t('Link target is invalid.');
                 }
-                $url = trim($data['url']);
+                $url = trim((string) ($data['url'] ?? ''));
                 if ($url !== '' && !(str_starts_with($url, '/') || str_starts_with($url, '#'))) {
                     $scheme = parse_url($url, PHP_URL_SCHEME);
                     if (!filter_var($url, FILTER_VALIDATE_URL) || !in_array(strtolower((string) $scheme), ['http', 'https'], true)) {
@@ -1576,40 +1580,40 @@ final class AdminContentAction
                 }
                 break;
             case 'carousel':
-                if (trim($data['image'] ?? '') === '') {
+                if (trim((string) ($data['image'] ?? '')) === '') {
                     $errors[] = $t('Image is required.');
                 }
-                if (trim($data['title']) === '') {
+                if (trim((string) ($data['title'] ?? '')) === '') {
                     // title is optional in the baseline model
                 }
                 foreach (['title' => 128, 'eyebrow' => 128, 'primary_button_label' => 128, 'secondary_button_label' => 128] as $field => $max) {
-                    if (mb_strlen($data[$field]) > $max) {
+                    if (mb_strlen((string) ($data[$field] ?? '')) > $max) {
                         $errors[] = $t('One of the carousel fields is too long.');
                         break;
                     }
                 }
-                if (mb_strlen($data['link']) > 255 || mb_strlen($data['secondary_link']) > 255 || mb_strlen($data['image'] ?? '') > 255) {
+                if (mb_strlen((string) ($data['link'] ?? '')) > 255 || mb_strlen((string) ($data['secondary_link'] ?? '')) > 255 || mb_strlen((string) ($data['image'] ?? '')) > 255) {
                     $errors[] = $t('One of the carousel fields is too long.');
                 }
                 foreach (['link' => 'Link', 'secondary_link' => 'Secondary link'] as $field => $label) {
-                    $value = trim($data[$field]);
+                    $value = trim((string) ($data[$field] ?? ''));
                     if ($value !== '' && !preg_match('~^(?:https?://|/|#|mailto:).+~i', $value)) {
                         $errors[] = $t('Enter a valid public link.');
                     }
                 }
                 break;
             case 'home-section':
-                if (trim($data['type']) === '') {
+                if (trim((string) ($data['type'] ?? '')) === '') {
                     $errors[] = $blank('Section type');
                 } elseif (!in_array($data['type'], self::HOME_TYPES, true)) {
                     $errors[] = $t('Section type is invalid.');
                 }
-                if (trim($data['title']) === '') {
+                if (trim((string) ($data['title'] ?? '')) === '') {
                     $errors[] = $blank('Title');
-                } elseif (mb_strlen($data['title']) > 255) {
+                } elseif (mb_strlen((string) ($data['title'] ?? '')) > 255) {
                     $errors[] = $t('{attribute} should contain at most {max} characters.', ['attribute' => $this->t('Title'), 'max' => 255]);
                 }
-                if (mb_strlen($data['subtitle']) > 500) {
+                if (mb_strlen((string) ($data['subtitle'] ?? '')) > 500) {
                     $errors[] = $t('{attribute} should contain at most {max} characters.', ['attribute' => $this->t('Subtitle'), 'max' => 500]);
                 }
                 break;
@@ -1919,7 +1923,7 @@ final class AdminContentAction
 
     private function fieldSpecs(string $controller, array $data): array
     {
-        $field = function (string $model, string $name, string $label, string $type = 'text', array $extra = []) use (&$controller, $data): array {
+        $field = function (string $model, string $name, string $label, string $type = 'text', array $extra = []) use ($data): array {
             $value = $data[$name] ?? '';
             if ($type === 'checkbox') {
                 $value = (int) $value;

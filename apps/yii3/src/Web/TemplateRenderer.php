@@ -47,7 +47,7 @@ final class TemplateRenderer
         );
         $renderer = $this->renderer
             ->withLocale($locale)
-            ->withAddedInjections(new class($layoutParameters) implements LayoutParametersInjectionInterface {
+            ->withAddedInjections(new class ($layoutParameters) implements LayoutParametersInjectionInterface {
                 public function __construct(private readonly array $parameters)
                 {
                 }

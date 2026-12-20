@@ -85,7 +85,7 @@ final class AdminOperationsAction
                 'home' => $this->settingContent($request, 'home'),
                 'social' => $this->settingSocial($request),
                 'email' => $this->settingEmail($request),
-                'system' => $this->settingSystem($request),
+                'system' => $this->settingSystem(),
                 'maintenance' => $this->settingMaintenance($request),
                 'date-format' => $this->settingDateFormat($request),
                 'flush' => $this->settingFlush($request),

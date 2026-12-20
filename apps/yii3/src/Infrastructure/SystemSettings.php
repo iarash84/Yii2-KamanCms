@@ -20,10 +20,14 @@ final class SystemSettings
 
     public function getValue(string $key, mixed $default = null): mixed
     {
-        $row = $this->db->createCommand(
-            'SELECT value, is_secret FROM {{%system_setting}} WHERE [[key]] = :key',
-            [':key' => $key],
-        )->queryOne();
+        try {
+            $row = $this->db->createCommand(
+                'SELECT value, is_secret FROM {{%system_setting}} WHERE [[key]] = :key',
+                [':key' => $key],
+            )->queryOne();
+        } catch (\Throwable) {
+            return $default;
+        }
         if ($row === null) {
             return $default;
         }

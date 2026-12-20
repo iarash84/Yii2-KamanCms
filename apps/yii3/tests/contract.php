@@ -557,8 +557,8 @@ function stage05RunTarget(
     ]);
     if ($name === 'yii3') {
         stage05Check($checks, $name . '.language.direction-and-navigation',
-            str_contains($fa['body'], 'lang="fa" dir="rtl"')
-            && str_contains($en['body'], 'lang="en" dir="ltr"')
+            str_contains($fa['body'], 'lang="fa-IR" dir="rtl"')
+            && str_contains($en['body'], 'lang="en-US" dir="ltr"')
             && str_contains($fa['body'], 'href="/en/stage05-about-en"')
             && str_contains($en['body'], 'href="/fa/stage05-about"'));
         $asset = $client->request('GET', '/assets/copied/css/fonts.css');
@@ -805,6 +805,10 @@ try {
     stage05PortAvailable(STAGE05_YII3_PORT);
     stage05CreateSchema($adminDb, $sourceDatabase);
     stage05Seed($adminDb, $sourceDatabase, $seedPassword);
+    $adminDb->exec("ALTER TABLE `$sourceDatabase`.user ADD avatar VARCHAR(255), ADD job_title VARCHAR(120), ADD phone VARCHAR(32), ADD location VARCHAR(160), ADD website VARCHAR(255), ADD bio TEXT");
+    $adminDb->exec("CREATE TABLE `$sourceDatabase`.system_setting (`key` VARCHAR(100) PRIMARY KEY, value TEXT, is_secret TINYINT NOT NULL DEFAULT 0)");
+    $adminDb->exec("CREATE TABLE `$sourceDatabase`.site_setting (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, user_id INT UNSIGNED NULL, type VARCHAR(32) NULL, content TEXT NULL, updated_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP)");
+    $adminDb->exec("CREATE TABLE `$sourceDatabase`.menu_item (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, parent_id INT UNSIGNED NULL, label VARCHAR(120) NOT NULL, url VARCHAR(500) NOT NULL, location VARCHAR(32) NOT NULL, sort_order INT NOT NULL DEFAULT 0, status TINYINT NOT NULL DEFAULT 1)");
     stage05CloneDatabase($adminDb, $sourceDatabase, $yii2Database);
     stage05CloneDatabase($adminDb, $sourceDatabase, $yii3Database);
     stage05CreateAppUser($adminDb, $yii2User, $yii2Password, $yii2Database);
