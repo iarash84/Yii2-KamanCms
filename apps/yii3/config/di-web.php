@@ -10,7 +10,9 @@ use Kaman\Yii3\Config\SecurityHeadersMiddleware;
 use Kaman\Yii3\Content\AdminAuditMiddleware;
 use Kaman\Yii3\Content\AdminContentAction;
 use Kaman\Yii3\Content\AdminContentGuard;
+use Kaman\Yii3\Content\AdminOperationsAction;
 use Kaman\Yii3\Content\AdminPageGuard;
+use Kaman\Yii3\Content\MediaStorage;
 use Kaman\Yii3\Content\PageAction;
 use Kaman\Yii3\Content\PageRepository;
 use Kaman\Yii3\Content\PublicFormsAction;
@@ -233,6 +235,19 @@ $definitions += [
             'webroot' => getenv('STAGE10_WEBROOT') ?: dirname($rootPath, 2) . '/frontend/web',
         ],
     ],
+    MediaStorage::class => [
+        '__construct()' => [
+            'webroot' => getenv('STAGE10_WEBROOT') ?: dirname($rootPath, 2) . '/frontend/web',
+        ],
+    ],
+    Kaman\Yii3\Infrastructure\BackupService::class => Kaman\Yii3\Infrastructure\BackupService::class,
+    AdminOperationsAction::class => [
+        '__construct()' => [
+            'webroot' => getenv('STAGE10_WEBROOT') ?: dirname($rootPath, 2) . '/frontend/web',
+            'resumePath' => getenv('STAGE07_RESUME_PATH') ?: dirname($rootPath, 2) . '/storage/resumes',
+            'runtimePath' => $runtimePath,
+        ],
+    ],
     AdminContentGuard::class => AdminContentGuard::class,
     AdminAuditMiddleware::class => AdminAuditMiddleware::class,
     CurrentIdentityMiddleware::class => CurrentIdentityMiddleware::class,
@@ -248,7 +263,8 @@ $definitions += [
             Route::get('/upload/{path:.+}')
                 ->name('legacy-public-media')->action([Kaman\Yii3\Content\PublicMediaAction::class, 'handle']),
             Route::get('/admin/opportunity/download')
-                ->name('resume-download')->action([Kaman\Yii3\Security\ResumeAction::class, 'download']),
+                ->name('resume-download')->middleware(AdminContentGuard::class, AdminAuditMiddleware::class)
+                ->action([Kaman\Yii3\Security\ResumeAction::class, 'download']),
             Route::get('/{language:fa|en}/login')
                 ->name('login-form')
                 ->action([AuthAction::class, 'showLogin']),
@@ -354,6 +370,41 @@ $definitions += [
                 $add(['POST'], 'home-section', 'organize');
                 $add(['GET'], 'dashboard', 'index');
                 $add(['POST'], 'dashboard', 'layout');
+                $addOps = static function (array $methods, string $controller, string $action) use (&$adminRoutes): void {
+                    $suffix = in_array('POST', $methods, true) ? 'post' : 'get';
+                    $adminRoutes[] = Route::methods($methods, '/admin/' . $controller . '/' . $action)
+                        ->name('admin-' . $controller . '-' . $action . '-' . $suffix)
+                        ->middleware(AdminContentGuard::class, AdminAuditMiddleware::class)
+                        ->action([AdminOperationsAction::class, 'handle']);
+                };
+                $addOps(['GET', 'POST'], 'media', 'index');
+                $addOps(['POST'], 'media', 'update-alt');
+                $addOps(['POST'], 'media', 'delete');
+                $addOps(['POST'], 'media', 'delete-selected');
+                foreach (['index', 'about', 'social', 'home'] as $action) {
+                    $addOps(['GET', 'POST'], 'setting', $action);
+                }
+                $addOps(['GET'], 'setting', 'system');
+                $addOps(['GET', 'POST'], 'setting', 'email');
+                foreach (['maintenance', 'date-format', 'flush', 'clear'] as $action) {
+                    $addOps(['POST'], 'setting', $action);
+                }
+                foreach (['contact', 'order', 'opportunity'] as $controller) {
+                    $addOps($controller === 'opportunity' ? ['GET', 'POST'] : ['GET'], $controller, 'index');
+                    $addOps(['GET', 'POST'], $controller, 'create');
+                    $addOps(['GET'], $controller, 'view');
+                    $addOps(['GET'], $controller, 'detail');
+                    $addOps(['POST'], $controller, 'delete');
+                }
+                $addOps(['GET'], 'notification', 'index');
+                $addOps(['POST'], 'notification', 'mark-all-read');
+                $addOps(['GET'], 'audit', 'index');
+                $addOps(['GET'], 'export', 'index');
+                $addOps(['POST'], 'export', 'download');
+                $addOps(['GET'], 'backup', 'index');
+                $addOps(['POST'], 'backup', 'create');
+                $addOps(['POST'], 'backup', 'restore');
+                $addOps(['GET'], 'about', 'index');
                 return $adminRoutes;
             })(),
             Route::get('/{language:fa|en}/{slug:[a-z0-9][a-z0-9-]*}')
