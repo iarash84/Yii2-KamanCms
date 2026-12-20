@@ -36,7 +36,7 @@ final class ResumeAction
         if (!is_string($id) || !ctype_digit($id) || (int) $id < 1 || (string) (int) $id !== $id) {
             return $this->text(404, 'Not Found');
         }
-        $row = $this->db->createCommand('SELECT resume FROM opportunity WHERE id = :id', [':id' => (int) $id])->queryOne();
+        $row = $this->db->createCommand('SELECT resume FROM {{%opportunity_submission}} WHERE id = :id', [':id' => (int) $id])->queryOne();
         $name = $row['resume'] ?? null;
         // Accept legacy basenames, but never separators, drive names, streams or dot entries.
         if (!is_string($name) || !preg_match('/\A[A-Za-z0-9_-]+\.pdf\z/i', $name)) {

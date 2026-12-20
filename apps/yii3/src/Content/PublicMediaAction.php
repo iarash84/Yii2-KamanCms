@@ -48,6 +48,7 @@ final class PublicMediaAction
             'gif' => 'image/gif',
             'webp' => 'image/webp',
             'avif' => 'image/avif',
+            'pdf' => 'application/pdf',
         ];
         if (!isset($types[$extension])) {
             return $this->response(404, 'Not Found', 'text/plain; charset=utf-8');
@@ -65,12 +66,15 @@ final class PublicMediaAction
         if ($size === false) {
             throw new RuntimeException('Unable to inspect a public image from the existing upload directory.');
         }
-        return $this->responses->createResponse(200)
+        $response = $this->responses->createResponse(200)
             ->withHeader('Content-Type', $mime)
             ->withHeader('Content-Length', (string) $size)
             ->withHeader('Cache-Control', 'public, max-age=3600')
-            ->withHeader('X-Content-Type-Options', 'nosniff')
-            ->withBody($this->streams->createStreamFromFile($path));
+            ->withHeader('X-Content-Type-Options', 'nosniff');
+        if ($extension === 'pdf') {
+            $response = $response->withHeader('Content-Disposition', 'inline; filename="' . basename($path) . '"');
+        }
+        return $response->withBody($this->streams->createStreamFromFile($path));
     }
 
     private function response(int $status, string $body, string $type): ResponseInterface

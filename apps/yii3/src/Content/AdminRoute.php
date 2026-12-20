@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Kaman\Yii3\Content;
 
+use Kaman\Yii3\Rbac\RouteAuthorization;
+
 final class AdminRoute
 {
     private const LEGACY = [
         'page-edit-form' => ['page', 'update'],
         'page-edit-submit' => ['page', 'update'],
+        'resume-download' => ['opportunity', 'download'],
     ];
 
     /** @return array{0: string, 1: string}|null */
@@ -20,8 +23,15 @@ final class AdminRoute
         if (isset(self::LEGACY[$name])) {
             return self::LEGACY[$name];
         }
-        if (preg_match('/^admin-([a-z][a-z-]*)-(index|create|update|delete|view|category|reorder|organize|layout)-(?:get|post)$/', $name, $match) === 1) {
-            return [$match[1], $match[2]];
+        foreach (array_keys(RouteAuthorization::ACTIONS) as $controller) {
+            $prefix = 'admin-' . $controller . '-';
+            if (!str_starts_with($name, $prefix)) {
+                continue;
+            }
+            $action = preg_replace('/-(?:get|post)$/', '', substr($name, strlen($prefix)));
+            if (is_string($action) && $action !== '') {
+                return [$controller, $action];
+            }
         }
 
         return null;

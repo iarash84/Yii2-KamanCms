@@ -38,7 +38,9 @@ final class AdminAuditMiddleware implements MiddlewareInterface
         try {
             $userId = $this->currentUser->getId();
             if ($userId !== null) {
-                $details = json_encode(['query' => $request->getQueryParams()], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+                $query = array_intersect_key($request->getQueryParams(), array_flip(['id', 'page', 'language', 'filter', 'folder', 'type', 'sort']));
+                $query = array_filter($query, static fn($value): bool => is_string($value) && strlen($value) <= 100);
+                $details = json_encode(['query' => (object) $query], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
                 $this->db->createCommand(
                     'INSERT INTO admin_audit (user_id, route, action, method, details, ip, user_agent, created_at)
                      VALUES (:user_id, :route, :action, :method, :details, :ip, :user_agent, :created_at)',

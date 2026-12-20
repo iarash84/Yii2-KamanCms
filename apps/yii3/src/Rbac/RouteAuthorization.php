@@ -22,7 +22,7 @@ final readonly class RouteAuthorization
         'export' => ['index', 'download'],
         'faqs' => ['index', 'create', 'update', 'delete', 'reorder'],
         'home-section' => ['index', 'create', 'update', 'delete', 'organize'],
-        'media' => ['index', 'delete-selected', 'delete'],
+        'media' => ['index', 'update-alt', 'delete-selected', 'delete'],
         'menu' => ['index', 'create', 'update', 'delete'],
         'notification' => ['index', 'mark-all-read'],
         'opportunity' => ['index', 'view', 'detail', 'download', 'create', 'delete'],
