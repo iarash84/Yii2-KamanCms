@@ -83,8 +83,10 @@ final class Environment
             }
             $values[$key] = $value;
         }
-        if ($values['HOST'] !== '127.0.0.1' || $values['PORT'] !== '13362'
-            || !preg_match('/^' . strtolower($prefix) . '_[a-z0-9_]+$/D', $values['NAME'])) {
+        if (
+            $values['HOST'] !== '127.0.0.1' || $values['PORT'] !== '13362'
+            || !preg_match('/^' . strtolower($prefix) . '_[a-z0-9_]+$/D', $values['NAME'])
+        ) {
             throw new RuntimeException('Only the dedicated isolated loopback database is allowed.');
         }
         return $values;

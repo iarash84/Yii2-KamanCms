@@ -277,8 +277,7 @@ final class PublicSiteAction
         string $language,
         string $defaultLanguage,
         array $query,
-    ): ResponseInterface
-    {
+    ): ResponseInterface {
         $id = $this->route->getArgument('id') ?? ($query['id'] ?? null);
         if (!is_scalar($id) || !ctype_digit((string) $id) || (int) $id < 1) {
             return $this->notFound($request, $language, 404);
@@ -390,22 +389,26 @@ final class PublicSiteAction
         $social = [];
         foreach (['Facebook', 'Twitter', 'Linkedin', 'Instagram', 'Youtube', 'Telegram', 'Aparat'] as $network) {
             $url = trim((string) ($settings[$network] ?? ''));
-            if ($url !== '' && filter_var($url, FILTER_VALIDATE_URL)
-                && in_array(parse_url($url, PHP_URL_SCHEME), ['http', 'https'], true)) {
+            if (
+                $url !== '' && filter_var($url, FILTER_VALIDATE_URL)
+                && in_array(parse_url($url, PHP_URL_SCHEME), ['http', 'https'], true)
+            ) {
                 $social[$network] = $url;
             }
         }
         $mainMenu = $this->prepareMenu($this->site->menus('main', $language, $defaultLanguage), $language);
         $footerMenu = $this->prepareMenu($this->site->menus('footer', $language, $defaultLanguage), $language);
         $footerLinks = [];
-        foreach ([
+        foreach (
+            [
             ['About', '/about'],
             ['Contact', '/contact'],
             ['Blog', '/blog'],
             ['FAQS', '/faqs'],
             ['Service request', '/order'],
             ['Job opportunity', '/opportunity'],
-        ] as [$text, $path]) {
+            ] as [$text, $path]
+        ) {
             $footerLinks[] = ['label' => $this->t($text, $language), 'url' => $this->localUrl($path, $language)];
         }
         $breadcrumbs = $options['breadcrumbs'] ?? [];
@@ -415,13 +418,15 @@ final class PublicSiteAction
         $direction = $language === 'fa' ? 'rtl' : 'ltr';
         $title = (string) ($options['pageTitle'] ?? $this->t('Website', $language));
         $labels = [];
-        foreach ([
+        foreach (
+            [
             'Skip to main content', 'Home', 'Open menu', 'Main navigation', 'Blog', 'Sample Project',
             'About', 'Contact', 'Request a service', 'Search', 'Color theme', 'System theme',
             'Site light', 'Site dark', 'Language', 'Admin panel', 'Edit profile', 'Change Password',
             'Logout', 'Breadcrumb', 'Social Network', 'Useful links', 'Admin login', 'Scroll to top',
             'Job opportunity', 'Close',
-        ] as $message) {
+            ] as $message
+        ) {
             $labels[$message] = $this->t($message, $language);
         }
         return [
@@ -500,8 +505,10 @@ final class PublicSiteAction
             throw new \InvalidArgumentException('A stored public menu URL is malformed.');
         }
         if (isset($parts['scheme']) || isset($parts['host'])) {
-            if (!filter_var($path, FILTER_VALIDATE_URL)
-                || !in_array(strtolower((string) ($parts['scheme'] ?? '')), ['http', 'https'], true)) {
+            if (
+                !filter_var($path, FILTER_VALIDATE_URL)
+                || !in_array(strtolower((string) ($parts['scheme'] ?? '')), ['http', 'https'], true)
+            ) {
                 throw new \InvalidArgumentException('A stored public menu URL uses an unsupported scheme.');
             }
             return $path;

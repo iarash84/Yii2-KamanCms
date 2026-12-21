@@ -156,7 +156,6 @@ final class InstallerService
     public function writeEnvironment(array $database, array $site): void
     {
         $values = array_merge([
-            'YII_ENV' => 'prod', 'YII_DEBUG' => '0',
             'APP_ENV' => 'prod',
             'APP_LANGUAGE' => $site['language'] ?? 'fa',
             'ADMIN_LANGUAGE' => $site['admin_language'] ?? $site['language'] ?? 'fa',

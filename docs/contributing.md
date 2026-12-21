@@ -9,11 +9,16 @@
 - قابلیت جدید باید migration، permission، ترجمه، تست و مستندات لازم را همراه داشته باشد.
 - UI در RTL/LTR و اندازه موبایل بررسی شود.
 - اطلاعات حساس یا داده واقعی کاربران در نمونه، تست و تصویر قرار نگیرد.
+- تاریخچهٔ ۲۲ migration تاریخی نباید حذف یا بازنویسی شود؛ تغییر schema فقط با migration جدید و بدون حذف داده انجام شود.
 
 پیش از ارسال Pull Request اجرا کنید:
 
 ```powershell
-composer ci
+php apps/yii3/tests/run-all.php
+php apps/yii3/tests/php-lint.php
+apps/yii3/vendor/bin/phpcs --standard=apps/yii3/phpcs.xml
+apps/yii3/vendor/bin/phpstan analyse --configuration=apps/yii3/phpstan.neon --no-progress
+composer audit --working-dir=apps/yii3 --locked --abandoned=report
 npm audit --audit-level=moderate
 npm run build
 ```

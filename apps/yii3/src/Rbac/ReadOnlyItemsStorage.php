@@ -21,13 +21,40 @@ final class ReadOnlyItemsStorage extends SimpleItemsStorage
         }
     }
 
-    public function add(Permission|Role $item): void { throw new LogicException('Stage 05 RBAC is read-only.'); }
-    public function addChild(string $parentName, string $childName): void { throw new LogicException('Stage 05 RBAC is read-only.'); }
-    public function removeChild(string $parentName, string $childName): void { throw new LogicException('Stage 05 RBAC is read-only.'); }
-    public function removeChildren(string $parentName): void { throw new LogicException('Stage 05 RBAC is read-only.'); }
-    public function remove(string $name): void { throw new LogicException('Stage 05 RBAC is read-only.'); }
-    public function update(string $name, Permission|Role $item): void { throw new LogicException('Stage 05 RBAC is read-only.'); }
-    public function clear(): void { throw new LogicException('Stage 05 RBAC is read-only.'); }
-    public function clearPermissions(): void { throw new LogicException('Stage 05 RBAC is read-only.'); }
-    public function clearRoles(): void { throw new LogicException('Stage 05 RBAC is read-only.'); }
+    public function add(Permission|Role $item): void
+    {
+        throw new LogicException('Stage 05 RBAC is read-only.');
+    }
+    public function addChild(string $parentName, string $childName): void
+    {
+        throw new LogicException('Stage 05 RBAC is read-only.');
+    }
+    public function removeChild(string $parentName, string $childName): void
+    {
+        throw new LogicException('Stage 05 RBAC is read-only.');
+    }
+    public function removeChildren(string $parentName): void
+    {
+        throw new LogicException('Stage 05 RBAC is read-only.');
+    }
+    public function remove(string $name): void
+    {
+        throw new LogicException('Stage 05 RBAC is read-only.');
+    }
+    public function update(string $name, Permission|Role $item): void
+    {
+        throw new LogicException('Stage 05 RBAC is read-only.');
+    }
+    public function clear(): void
+    {
+        throw new LogicException('Stage 05 RBAC is read-only.');
+    }
+    public function clearPermissions(): void
+    {
+        throw new LogicException('Stage 05 RBAC is read-only.');
+    }
+    public function clearRoles(): void
+    {
+        throw new LogicException('Stage 05 RBAC is read-only.');
+    }
 }

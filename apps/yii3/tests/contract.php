@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-const STAGE05_YII2_PORT = 8137;
 const STAGE05_YII3_PORT = 8138;
 
 function stage05RequiredEnv(string $name): string
@@ -37,7 +36,7 @@ function stage05ValidateTarget(): PDO
         PDO::ATTR_EMULATE_PREPARES => false,
     ]);
     $actual = strtolower(rtrim(str_replace('\\', '/', (string) $db->query('SELECT @@datadir')->fetchColumn()), '/'));
-    if ($actual !== 'c:/users/admin/.copilot/session-state/da900383-237d-448e-b4ba-c60ebe7476f3/stage05-db') {
+    if ($actual !== (getenv('STAGE05_EXPECTED_DATADIR') ?: 'c:/users/admin/.copilot/session-state/da900383-237d-448e-b4ba-c60ebe7476f3/stage05-db')) {
         throw new RuntimeException('Unexpected isolated MySQL data directory.');
     }
     return $db;
@@ -789,19 +788,14 @@ try {
     $seedPassword = bin2hex(random_bytes(16));
     $token = bin2hex(random_bytes(6));
     $sourceDatabase = 'stage05_seed_' . $token;
-    $yii2Database = 'stage05_yii2_' . $token;
     $yii3Database = 'stage05_yii3_' . $token;
-    $databaseNames = [$sourceDatabase, $yii2Database, $yii3Database];
-    $yii2User = 'stage05_y2_' . $token;
+    $databaseNames = [$sourceDatabase, $yii3Database];
     $yii3User = 'stage05_y3_' . $token;
-    $yii2Password = bin2hex(random_bytes(24));
     $yii3Password = bin2hex(random_bytes(24));
-    $applicationUsers = [$yii2User, $yii3User];
-    $yii2Runtime = stage05CreateRuntime('stage05-yii2-', $token);
+    $applicationUsers = [$yii3User];
     $yii3Runtime = stage05CreateRuntime('stage05-yii3-', $token);
-    $runtimePaths = [$yii2Runtime, $yii3Runtime];
+    $runtimePaths = [$yii3Runtime];
 
-    stage05PortAvailable(STAGE05_YII2_PORT);
     stage05PortAvailable(STAGE05_YII3_PORT);
     stage05CreateSchema($adminDb, $sourceDatabase);
     stage05Seed($adminDb, $sourceDatabase, $seedPassword);
@@ -809,28 +803,11 @@ try {
     $adminDb->exec("CREATE TABLE `$sourceDatabase`.system_setting (`key` VARCHAR(100) PRIMARY KEY, value TEXT, is_secret TINYINT NOT NULL DEFAULT 0)");
     $adminDb->exec("CREATE TABLE `$sourceDatabase`.site_setting (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, user_id INT UNSIGNED NULL, type VARCHAR(32) NULL, content TEXT NULL, updated_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP)");
     $adminDb->exec("CREATE TABLE `$sourceDatabase`.menu_item (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, parent_id INT UNSIGNED NULL, label VARCHAR(120) NOT NULL, url VARCHAR(500) NOT NULL, location VARCHAR(32) NOT NULL, sort_order INT NOT NULL DEFAULT 0, status TINYINT NOT NULL DEFAULT 1)");
-    stage05CloneDatabase($adminDb, $sourceDatabase, $yii2Database);
     stage05CloneDatabase($adminDb, $sourceDatabase, $yii3Database);
-    stage05CreateAppUser($adminDb, $yii2User, $yii2Password, $yii2Database);
     stage05CreateAppUser($adminDb, $yii3User, $yii3Password, $yii3Database);
 
     $repositoryRoot = dirname(__DIR__, 3);
-    $yii2Base = 'http://127.0.0.1:' . STAGE05_YII2_PORT;
     $yii3Base = 'http://127.0.0.1:' . STAGE05_YII3_PORT;
-    [$yii2Process, $yii2Pid] = stage05StartServer(
-        [
-            PHP_BINARY, '-d', 'date.timezone=UTC', '-S', '127.0.0.1:' . STAGE05_YII2_PORT,
-            '-t', $repositoryRoot . '/frontend/web', __DIR__ . '/yii2-router.php',
-        ],
-        [
-            'STAGE05_YII2_DB_DSN' => "mysql:host=127.0.0.1;port=13362;dbname={$yii2Database};charset=utf8mb4",
-            'STAGE05_YII2_DB_USER' => $yii2User,
-            'STAGE05_YII2_DB_PASSWORD' => $yii2Password,
-            'STAGE05_YII2_RUNTIME_PATH' => $yii2Runtime,
-        ],
-        $yii2Runtime . '/yii2-server.log',
-    );
-    $servers[] = $yii2Process;
     [$yii3Process, $yii3Pid] = stage05StartServer(
         [
             PHP_BINARY, '-d', 'date.timezone=UTC', '-S', '127.0.0.1:' . STAGE05_YII3_PORT,
@@ -849,17 +826,8 @@ try {
     );
     $servers[] = $yii3Process;
 
-    stage05WaitForPage($yii2Base, '/fa/stage05-about');
     stage05WaitForPage($yii3Base, '/fa/stage05-about');
 
-    $yii2Result = stage05RunTarget(
-        'yii2',
-        $yii2Base,
-        $yii2Runtime . '/cookies',
-        $adminDb,
-        $yii2Database,
-        $seedPassword,
-    );
     $yii3Result = stage05RunTarget(
         'yii3',
         $yii3Base,
@@ -869,28 +837,30 @@ try {
         $seedPassword,
     );
 
-    $stateParity = $yii2Result['finalState'] === $yii3Result['finalState'];
+    $finalState = $yii3Result['finalState'];
+    $stateOk = ($finalState['page']['title'] ?? '') === 'به‌روزرسانی آزمایشی'
+        && ($finalState['page']['slug'] ?? '') === 'stage05-about-updated'
+        && ($finalState['page']['status'] ?? '') === 'published'
+        && ($finalState['page']['created_by'] ?? null) === 1
+        && ($finalState['page']['updated_by'] ?? null) === 1
+        && in_array(['language' => 'en', 'attribute' => 'title', 'value' => 'Updated synthetic page'], $finalState['translations'] ?? [], true);
+    $failedChecks = array_values(array_filter($yii3Result['checks'], static fn(array $check): bool => !$check['passed']));
     $result = [
-        'status' => $stateParity ? 'passed' : 'failed',
-        'yii2_checks' => count($yii2Result['checks']),
+        'status' => ($stateOk && $failedChecks === []) ? 'passed' : 'failed',
         'yii3_checks' => count($yii3Result['checks']),
-        'yii2_failed_checks' => array_values(array_filter($yii2Result['checks'], static fn(array $check): bool => !$check['passed'])),
-        'yii3_failed_checks' => array_values(array_filter($yii3Result['checks'], static fn(array $check): bool => !$check['passed'])),
-        'final_database_state_equal' => $stateParity,
-        'known_contract_differences' => [
-            'csrf_status' => ['yii2' => $yii2Result['csrfStatuses'], 'yii3' => $yii3Result['csrfStatuses']],
-            'guest_redirect' => ['yii2' => $yii2Result['guestLocation'], 'yii3' => $yii3Result['guestLocation']],
-            'login_attempt_rows' => ['yii2' => $yii2Result['loginAttempts'], 'yii3' => $yii3Result['loginAttempts']],
-            'admin_audit_rows' => ['yii2' => $yii2Result['auditCount'], 'yii3' => $yii3Result['auditCount']],
-            'session_set_cookie' => [
-                'yii2' => array_map(static fn(string $cookie): string => preg_replace('/=[^;]*/', '=REDACTED', $cookie), $yii2Result['cookieHeaders']),
-                'yii3' => array_map(static fn(string $cookie): string => preg_replace('/=[^;]*/', '=REDACTED', $cookie), $yii3Result['cookieHeaders']),
-            ],
+        'yii3_failed_checks' => $failedChecks,
+        'final_database_state_verified' => $stateOk,
+        'recorded_behavior' => [
+            'csrf_status' => $yii3Result['csrfStatuses'],
+            'guest_redirect' => $yii3Result['guestLocation'],
+            'login_attempt_rows' => $yii3Result['loginAttempts'],
+            'admin_audit_rows' => $yii3Result['auditCount'],
+            'session_set_cookie' => array_map(static fn(string $cookie): string => preg_replace('/=[^;]*/', '=REDACTED', $cookie), $yii3Result['cookieHeaders']),
         ],
     ];
-    if (!$stateParity) {
+    if (!$stateOk || $failedChecks !== []) {
         $testFailed = true;
-        throw new RuntimeException('Yii2/Yii3 synthetic persisted content and translation state differ.');
+        throw new RuntimeException('Yii3 synthetic persisted content and translation state check failed.');
     }
 
     fwrite(STDOUT, json_encode($result, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR) . PHP_EOL);
@@ -909,7 +879,7 @@ try {
     $testFailed = true;
     fwrite(STDERR, 'Stage 05 contract failed: ' . $exception->getMessage() . PHP_EOL);
     foreach ($runtimePaths as $runtimePath) {
-        foreach (['yii2-server.log', 'yii3-server.log', 'logs/app.log', 'logs/stage05.log'] as $logName) {
+        foreach (['yii3-server.log', 'logs/app.log', 'logs/stage05.log'] as $logName) {
             $logPath = $runtimePath . DIRECTORY_SEPARATOR . $logName;
             if (is_file($logPath)) {
                 $lines = file($logPath, FILE_IGNORE_NEW_LINES);

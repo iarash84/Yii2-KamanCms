@@ -455,32 +455,25 @@ $runtimePaths = [];
 $adminDb = null;
 try {
     $adminDb = stage05ValidateTarget();
-    stage05PortAvailable(STAGE05_YII2_PORT);
     stage05PortAvailable(STAGE05_YII3_PORT);
     $token = bin2hex(random_bytes(6));
     $source = 'stage05_stage11_source_' . $token;
     $yii3Database = 'stage05_stage11_yii3_' . $token;
-    $yii2Database = 'stage05_stage11_yii2_' . $token;
-    $databaseNames = [$source, $yii3Database, $yii2Database];
+    $databaseNames = [$source, $yii3Database];
     $yii3User = 'stage05_s11_y3_' . $token;
-    $yii2User = 'stage05_s11_y2_' . $token;
-    $applicationUsers = [$yii3User, $yii2User];
+    $applicationUsers = [$yii3User];
     $yii3Password = bin2hex(random_bytes(16));
-    $yii2Password = bin2hex(random_bytes(16));
     $seedPassword = 'Stage11-Seed!Pass9';
     $secretKey = 'stage11-encryption-key-' . bin2hex(random_bytes(12));
     $yii3Runtime = stage05CreateRuntime('stage05-', 's11-y3-' . $token);
-    $yii2Runtime = stage05CreateRuntime('stage05-', 's11-y2-' . $token);
-    $runtimePaths = [$yii3Runtime, $yii2Runtime];
+    $runtimePaths = [$yii3Runtime];
     foreach ([$yii3Runtime . '/resumes', $yii3Runtime . '/cache', $yii3Runtime . '/mail', $yii3Runtime . '/logs',
-                 $yii3Runtime . '/webroot/upload/media', $yii2Runtime . '/storage/resumes', $yii2Runtime . '/logs',
-                 $yii2Runtime . '/mail', $yii2Runtime . '/webroot/upload/media'] as $dir) {
+                 $yii3Runtime . '/webroot/upload/media'] as $dir) {
         if (!is_dir($dir) && !mkdir($dir, 0700, true) && !is_dir($dir)) {
             throw new RuntimeException('Unable to create test directory: ' . $dir);
         }
     }
     $yii3Webroot = $yii3Runtime . '/webroot';
-    $yii2Webroot = $yii2Runtime . '/webroot';
     $resumeBytes = "%PDF-1.4\n% stage11-private-marker-" . $token . "\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n";
     $resumeName = 'stage11resume' . $token . '.pdf';
     file_put_contents($yii3Runtime . '/resumes/' . $resumeName, $resumeBytes);
@@ -493,12 +486,9 @@ try {
     stage11Schema($adminDb, $source);
     stage11Seed($adminDb, $source, $seedPassword, $resumeName);
     stage05CloneDatabase($adminDb, $source, $yii3Database);
-    stage05CloneDatabase($adminDb, $source, $yii2Database);
     stage05CreateAppUser($adminDb, $yii3User, $yii3Password, $yii3Database);
-    stage05CreateAppUser($adminDb, $yii2User, $yii2Password, $yii2Database);
 
     $yii3Base = 'http://127.0.0.1:' . STAGE05_YII3_PORT;
-    $yii2Base = 'http://127.0.0.1:' . STAGE05_YII2_PORT;
     [$yii3Process] = stage05StartServer(
         [PHP_BINARY, '-d', 'date.timezone=UTC', '-d', 'upload_max_filesize=16M', '-d', 'post_max_size=20M',
             '-S', '127.0.0.1:' . STAGE05_YII3_PORT, '-t', dirname(__DIR__) . '/public', dirname(__DIR__) . '/public/router.php'],
@@ -517,9 +507,9 @@ try {
     stage05WaitForPage($yii3Base, '/fa', 60);
 
     $repositoryRoot = dirname(__DIR__, 3);
-    $realImageBefore = stage11Files($repositoryRoot . '/frontend/web/upload/image');
-    $realMediaBefore = stage11Files($repositoryRoot . '/frontend/web/upload/media');
-    $realResumeBefore = stage11Files($repositoryRoot . '/storage/resumes');
+    $realImageBefore = stage11Files($repositoryRoot . '/apps/yii3/public/upload/image');
+    $realMediaBefore = stage11Files($repositoryRoot . '/apps/yii3/public/upload/media');
+    $realResumeBefore = stage11Files($repositoryRoot . '/apps/yii3/storage/resumes');
     $realAvatarBefore = stage11Files($repositoryRoot . '/apps/yii3/public/upload/avatar');
     $copiedCss = $repositoryRoot . '/apps/yii3/public/assets/copied/css/app.css';
     $copiedCssBefore = is_file($copiedCss) ? hash_file('sha256', $copiedCss) : '';
@@ -719,7 +709,7 @@ try {
     };
     stage11Check($checks, 'resume.download.not-public', $publicResume['status'] === 404
         && $scan($yii3Webroot, 'stage11-private-marker-' . $token) === []
-        && $scan($repositoryRoot . '/frontend/web/upload', 'stage11-private-marker-' . $token) === []);
+        && $scan($repositoryRoot . '/apps/yii3/public/upload', 'stage11-private-marker-' . $token) === []);
 
     // Submission view/detail/read/delete and opportunity intro update.
     $contactView = $admin->get('/admin/contact/view?id=1');
@@ -1157,55 +1147,23 @@ try {
     $noCsrfRestore = $super->post('/admin/backup/restore', []);
     stage11Check($checks, 'backup.csrf', $noCsrfRestore['status'] >= 400);
 
-    // Cross-version: restore a Yii3 backup in Yii2, then restore a Yii2 backup in Yii3.
-    [$yii2Process] = stage05StartServer(
-        [PHP_BINARY, '-d', 'date.timezone=UTC', '-d', 'upload_max_filesize=16M', '-d', 'post_max_size=20M',
-            '-S', '127.0.0.1:' . STAGE05_YII2_PORT, '-t', $repositoryRoot . '/frontend/web', __DIR__ . '/yii2-router.php'],
-        [
-            'STAGE05_YII2_DB_DSN' => "mysql:host=127.0.0.1;port=13362;dbname={$yii2Database};charset=utf8mb4",
-            'STAGE05_YII2_DB_USER' => $yii2User, 'STAGE05_YII2_DB_PASSWORD' => $yii2Password,
-            'STAGE05_YII2_RUNTIME_PATH' => $yii2Runtime, 'STAGE05_YII2_DEBUG' => '0', 'STAGE08_PUBLIC' => '1',
-            'STAGE10_WEBROOT' => $yii2Webroot, 'APP_DATA_ENCRYPTION_KEY' => $secretKey,
-            'STAGE07_COOKIE_KEY' => bin2hex(random_bytes(32)),
-        ],
-        $yii2Runtime . '/yii2-server.log',
-    );
-    $servers[] = $yii2Process;
-    stage05WaitForPage($yii2Base, '/fa', 60);
-    $yii2Super = new Stage11Client($yii2Base, $yii2Runtime . '/cookies-super');
-    stage11Check($checks, 'cross.yii2-login', stage11Login($yii2Super, 'stage11-super', $seedPassword, '/admin/backup/index')['status'] === 302);
-    $currentYii3Backup = json_decode($super->post('/admin/backup/create', ['_csrf' => $backupCsrf])['body'], true, 512, JSON_THROW_ON_ERROR);
-    $yii2BackupIndex = $yii2Super->get('/admin/backup/index');
-    $yii2Csrf = stage11Csrf($yii2BackupIndex);
-    $crossRestore = stage11MultipartBackup($yii2Super, '/admin/backup/restore', $yii2Csrf, json_encode($currentYii3Backup, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), 'from-yii3.json', 'application/json');
-    $yii2Contact = stage11Row($adminDb, $yii2Database, 'contact_submission', 'id = 1');
-    $yii2Secret = stage11Row($adminDb, $yii2Database, 'system_setting', "`key` = 'smtp_password'");
-    $yii2Translation = stage11Row($adminDb, $yii2Database, 'content_translation', "entity_type = 'Setting' AND language = 'en' AND attribute = 'content' ORDER BY id DESC");
-    stage11Check($checks, 'cross.yii2-restores-yii3-backup', $crossRestore['status'] === 302
-        && $yii2Contact !== null && (string) $yii2Contact['name'] === 'Contact One'
-        && (string) $yii2Secret['value'] === (string) $secretRow2['value']
-        && $yii2Translation !== null
-        && stage11Row($adminDb, $yii2Database, 'page', 'id = 1')['title'] === (string) stage11Row($adminDb, $yii3Database, 'page', 'id = 1')['title'],
-        ['status' => $crossRestore['status']]);
-    $yii2BackupResponse = $yii2Super->post('/admin/backup/create', ['_csrf' => $yii2Csrf]);
-    $yii2BackupDecoded = json_decode($yii2BackupResponse['body'], true);
-    $yii3RestoresYii2 = stage11MultipartBackup($super, '/admin/backup/restore', $backupCsrf, $yii2BackupResponse['body'], 'from-yii2.json', 'application/json');
-    stage11Check($checks, 'cross.yii3-restores-yii2-backup', $yii2BackupResponse['status'] === 200
-        && is_array($yii2BackupDecoded) && ($yii2BackupDecoded['format'] ?? '') === 'yii2-kamancms-backup'
-        && $yii3RestoresYii2['status'] === 302
-        && (string) stage11Row($adminDb, $yii3Database, 'contact_submission', 'id = 1')['name'] === 'Contact One'
-        && (string) stage11Row($adminDb, $yii3Database, 'system_setting', "`key` = 'smtp_password'")['value'] === (string) $secretRow2['value'],
-        ['status' => $yii3RestoresYii2['status']]);
+    // Restore the same Yii3-generated backup after vendor-target removal and verify legacy-format acceptance.
+    $legacyRestore = stage11MultipartBackup($super, '/admin/backup/restore', $backupCsrf, json_encode($legacy, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), 'legacy-v2.json', 'application/json');
+    $legacyContact = stage11Row($adminDb, $yii3Database, 'contact_submission', 'id = 1');
+    $legacySecret = stage11Row($adminDb, $yii3Database, 'system_setting', "`key` = 'smtp_password'");
+    stage11Check($checks, 'backup.restore.legacy-v2-roundtrip', $legacyRestore['status'] === 302
+        && $legacyContact !== null && (string) $legacyContact['name'] === 'Contact One'
+        && (string) $legacySecret['value'] === (string) $secretRow2['value'],
+        ['status' => $legacyRestore['status']]);
 
     // ===== Isolation and no secret leakage =====
     stage11Check($checks, 'isolation.real-uploads-unchanged',
-        stage11Files($repositoryRoot . '/frontend/web/upload/image') === $realImageBefore
-        && stage11Files($repositoryRoot . '/frontend/web/upload/media') === $realMediaBefore
-        && stage11Files($repositoryRoot . '/storage/resumes') === $realResumeBefore
+        stage11Files($repositoryRoot . '/apps/yii3/public/upload/image') === $realImageBefore
+        && stage11Files($repositoryRoot . '/apps/yii3/public/upload/media') === $realMediaBefore
+        && stage11Files($repositoryRoot . '/apps/yii3/storage/resumes') === $realResumeBefore
         && stage11Files($repositoryRoot . '/apps/yii3/public/upload/avatar') === $realAvatarBefore);
     $logs = '';
-    foreach ([$yii3Runtime . '/yii3-server.log', $yii3Runtime . '/logs/app.log', $yii3Runtime . '/logs/stage05.log',
-                 $yii2Runtime . '/yii2-server.log', $yii2Runtime . '/logs/app.log'] as $logFile) {
+    foreach ([$yii3Runtime . '/yii3-server.log', $yii3Runtime . '/logs/app.log', $yii3Runtime . '/logs/stage05.log'] as $logFile) {
         if (is_file($logFile)) {
             $logs .= (string) file_get_contents($logFile);
         }
@@ -1220,7 +1178,7 @@ try {
     $failed = true;
     fwrite(STDERR, 'Stage 11 admin operations test failed: ' . $exception->getMessage() . PHP_EOL);
     foreach ($runtimePaths as $runtimePath) {
-        foreach (['yii3-server.log', 'yii2-server.log', 'logs/app.log', 'logs/stage05.log'] as $logName) {
+        foreach (['yii3-server.log', 'logs/app.log', 'logs/stage05.log'] as $logName) {
             $logPath = $runtimePath . DIRECTORY_SEPARATOR . $logName;
             if (is_file($logPath)) {
                 $lines = file($logPath, FILE_IGNORE_NEW_LINES) ?: [];

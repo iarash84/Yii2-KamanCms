@@ -1465,8 +1465,10 @@ final class AdminContentAction
                 if (mb_strlen((string) ($data['slug'] ?? '')) > 180) {
                     $errors[] = $t('{attribute} should contain at most {max} characters.', ['attribute' => $this->t('Slug'), 'max' => 180]);
                 }
-                if (mb_strlen((string) ($data['seo_title'] ?? '')) > 255 || mb_strlen((string) ($data['seo_description'] ?? '')) > 320
-                    || mb_strlen((string) ($data['seo_keywords'] ?? '')) > 500 || mb_strlen((string) ($data['canonical_url'] ?? '')) > 500) {
+                if (
+                    mb_strlen((string) ($data['seo_title'] ?? '')) > 255 || mb_strlen((string) ($data['seo_description'] ?? '')) > 320
+                    || mb_strlen((string) ($data['seo_keywords'] ?? '')) > 500 || mb_strlen((string) ($data['canonical_url'] ?? '')) > 500
+                ) {
                     $errors[] = $t('One of the SEO fields is too long.');
                 }
                 if (!in_array($data['robots'], ['index,follow', 'noindex,follow', 'noindex,nofollow'], true)) {
@@ -1474,8 +1476,10 @@ final class AdminContentAction
                 }
                 if (trim((string) ($data['canonical_url'] ?? '')) !== '') {
                     $scheme = parse_url($data['canonical_url'], PHP_URL_SCHEME);
-                    if (!filter_var($data['canonical_url'], FILTER_VALIDATE_URL)
-                        || !in_array(strtolower((string) $scheme), ['http', 'https'], true)) {
+                    if (
+                        !filter_var($data['canonical_url'], FILTER_VALIDATE_URL)
+                        || !in_array(strtolower((string) $scheme), ['http', 'https'], true)
+                    ) {
                         $errors[] = $t('{attribute} is not a valid URL.', ['attribute' => $this->t('Canonical URL')]);
                     }
                 }
@@ -1486,10 +1490,12 @@ final class AdminContentAction
                     $errors[] = $t('Unpublish time must be later than publish time.');
                 }
                 if ($data['featured_media_id'] !== null) {
-                    if ($data['featured_media_id'] < 1 || $this->db->createCommand(
-                        'SELECT id FROM {{%media}} WHERE id = :id LIMIT 1',
-                        [':id' => $data['featured_media_id']],
-                    )->queryScalar() === false) {
+                    if (
+                        $data['featured_media_id'] < 1 || $this->db->createCommand(
+                            'SELECT id FROM {{%media}} WHERE id = :id LIMIT 1',
+                            [':id' => $data['featured_media_id']],
+                        )->queryScalar() === false
+                    ) {
                         $errors[] = $t('Featured media is invalid.');
                     }
                 }
@@ -1571,10 +1577,12 @@ final class AdminContentAction
                 if ($data['parent_id'] !== null) {
                     if ($id !== null && $data['parent_id'] === $id) {
                         $errors[] = $t('An item cannot be its own parent.');
-                    } elseif ($this->db->createCommand(
-                        'SELECT id FROM {{%menu_item}} WHERE id = :id LIMIT 1',
-                        [':id' => $data['parent_id']],
-                    )->queryScalar() === false) {
+                    } elseif (
+                        $this->db->createCommand(
+                            'SELECT id FROM {{%menu_item}} WHERE id = :id LIMIT 1',
+                            [':id' => $data['parent_id']],
+                        )->queryScalar() === false
+                    ) {
                         $errors[] = $t('Parent item is invalid.');
                     }
                 }

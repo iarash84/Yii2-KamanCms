@@ -6,6 +6,7 @@ const STAGE05_HELPERS_ONLY = true;
 require __DIR__ . '/contract.php';
 require dirname(__DIR__) . '/vendor/autoload.php';
 
+use Kaman\Yii3\Console\Migrator;
 use Kaman\Yii3\Rbac\RouteAuthorization;
 use Kaman\Yii3\Rbac\Yii2RbacBridge;
 use Yiisoft\Db\Mysql\Connection;
@@ -17,6 +18,15 @@ final class Stage07UnsafeRule
     public string $name = 'fixtureOwner';
     public function __wakeup(): void { self::$woke = true; }
 }
+final class Stage07OwnerRule
+{
+    public string $name = 'fixtureOwner';
+    public string $ownerKey = 'owner_id';
+}
+final class Stage07GateRule
+{
+    public string $name = 'fixtureGate';
+}
 
 $checks = 0;
 function rbacCheck(bool $ok, string $label): void
@@ -26,24 +36,6 @@ function rbacCheck(bool $ok, string $label): void
         throw new RuntimeException('FAIL: ' . $label);
     }
     ++$checks;
-}
-function rbacYii2(string $mode, array $requests = []): string
-{
-    $process = proc_open([PHP_BINARY, __DIR__ . '/rbac-yii2.php', $mode],
-        [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, dirname(__DIR__, 3));
-    if (!is_resource($process)) {
-        throw new RuntimeException('Cannot start actual Yii2 comparator.');
-    }
-    fwrite($pipes[0], json_encode($requests, JSON_THROW_ON_ERROR));
-    fclose($pipes[0]);
-    $out = stream_get_contents($pipes[1]);
-    $err = stream_get_contents($pipes[2]);
-    fclose($pipes[1]);
-    fclose($pipes[2]);
-    if (proc_close($process) !== 0) {
-        throw new RuntimeException($out . $err);
-    }
-    return $out;
 }
 function rbacSnapshot(PDO $db, string $name): array
 {
@@ -56,7 +48,6 @@ function rbacSnapshot(PDO $db, string $name): array
     return $snapshot;
 }
 
-// Same helper and exact guard as auth-http.php, BEFORE creating any schema/runtime.
 putenv('STAGE05_ISOLATED_TARGET=1');
 putenv('STAGE05_ADMIN_DSN=mysql:host=127.0.0.1;port=13362;charset=utf8mb4');
 putenv('STAGE05_ADMIN_USER=root');
@@ -65,19 +56,45 @@ $admin = stage05ValidateTarget();
 $token = bin2hex(random_bytes(8));
 $name = 'stage05_rbac_' . $token;
 $runtime = stage05CreateRuntime('stage05-rbac-', $token);
-putenv('STAGE07_RBAC_DB=' . $name);
-putenv('STAGE07_RBAC_RUNTIME=' . $runtime);
 $db = null;
 try {
     $admin->exec("CREATE DATABASE `$name` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
-    rbacCheck(str_contains(rbacYii2('migrate'), 'Migrated up successfully.'), 'historical migration command');
-    $seed = rbacYii2('seed');
-    rbacCheck(str_contains($seed, 'Synthetic RBAC fixtures seeded.'), 'actual historical migrations and seed: ' . $seed);
+    $migrator = new Migrator(new PDO("mysql:host=127.0.0.1;port=13362;dbname=$name;charset=utf8mb4", 'root', '', [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+    ]));
+    $applied = $migrator->up();
+    rbacCheck(count($applied['applied']) === 22, '22 historical native migrations applied');
     $versions = $admin->query("SELECT version FROM `$name`.migration WHERE version <> 'm000000_000000_base'")->fetchAll(PDO::FETCH_COLUMN);
-    $expectedVersions = array_map(static fn(string $f): string => basename($f, '.php'), glob(dirname(__DIR__, 3) . '/console/migrations/m*.php'));
+    $expectedVersions = array_map(static fn(string $f): string => basename($f, '.php'), glob(dirname(__DIR__) . '/src/Console/Migrations/m*.php') ?: []);
     sort($versions);
     sort($expectedVersions);
-    rbacCheck($versions === $expectedVersions, 'all historical migrations ran');
+    rbacCheck($versions === $expectedVersions, 'all historical migration versions recorded');
+
+    // Synthetic RBAC fixtures compatible with legacy DbManager rows.
+    for ($id = 1; $id <= 8; ++$id) {
+        $stmt = $admin->prepare("INSERT INTO `$name`.user (id, username, email, auth_key, password_hash, status, created_at, updated_at) VALUES (?, ?, ?, ?, 'not-a-login-hash', 10, ?, ?)");
+        $stmt->execute([$id, 'rbac-fixture-' . $id, 'rbac-' . $id . '@example.invalid', bin2hex(random_bytes(16)), time(), time()]);
+    }
+    $now = time();
+    foreach (['guest', 'user'] as $role) {
+        $admin->prepare("INSERT INTO `$name`.auth_item (name, type, created_at, updated_at) VALUES (?, 1, ?, ?)")->execute([$role, $now, $now]);
+    }
+    foreach ([['guest', 1], ['user', 2], ['editor', 3], ['admin', 4], ['superAdmin', 5], ['manageUsers', 6]] as [$item, $userId]) {
+        $admin->prepare("INSERT INTO `$name`.auth_assignment (item_name, user_id, created_at) VALUES (?, ?, ?)")->execute([$item, $userId, $now]);
+    }
+    $admin->prepare("INSERT INTO `$name`.auth_rule (name, data, created_at, updated_at) VALUES (?, ?, ?, ?)")->execute(['fixtureOwner', serialize(new Stage07OwnerRule()), $now, $now]);
+    $admin->prepare("INSERT INTO `$name`.auth_rule (name, data, created_at, updated_at) VALUES (?, ?, ?, ?)")->execute(['fixtureGate', serialize(new Stage07GateRule()), $now, $now]);
+    $insertItem = $admin->prepare("INSERT INTO `$name`.auth_item (name, type, description, rule_name, data, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)");
+    $insertItem->execute(['fixtureOwn', 2, 'Synthetic owner constraint', 'fixtureOwner', serialize(['fixture' => true]), $now, $now]);
+    $insertItem->execute(['fixtureGated', 1, null, 'fixtureGate', null, $now, $now]);
+    $insertItem->execute(['fixtureDefault', 2, null, null, null, $now, $now]);
+    $insertChild = $admin->prepare("INSERT INTO `$name`.auth_item_child (parent, child) VALUES (?, ?)");
+    $insertChild->execute(['fixtureGated', 'fixtureOwn']);
+    $insertChild->execute(['guest', 'fixtureDefault']);
+    $admin->prepare("INSERT INTO `$name`.auth_assignment (item_name, user_id, created_at) VALUES (?, ?, ?)")->execute(['fixtureGated', 7, $now]);
+    $admin->prepare("INSERT INTO `$name`.auth_assignment (item_name, user_id, created_at) VALUES (?, ?, ?)")->execute(['fixtureOwn', 8, $now]);
+
     $db = new Connection(new Driver("mysql:host=127.0.0.1;port=13362;dbname=$name;charset=utf8mb4", 'root', ''));
     $handlers = [
         'Stage07OwnerRule' => static fn(?string $id, array $item, array $params, array $rule): bool => $id !== null
@@ -95,57 +112,28 @@ try {
     $expected = $permissions;
     sort($expected);
     rbacCheck($stored === $expected, 'all 14 current permissions covered');
-    $items = $admin->query("SELECT name FROM `$name`.auth_item ORDER BY name")->fetchAll(PDO::FETCH_COLUMN);
-    $requests = [];
-    foreach ([null, '1', '2', '3', '4', '5', '6', '7', '8', '999', '0', ''] as $id) {
-        foreach ([...$items, 'unknown', '__deny_unmapped_admin_action__'] as $item) {
-            foreach ([[], ['owner_id' => $id, 'gate' => true], ['owner_id' => 'other', 'gate' => true], ['owner_id' => $id, 'gate' => false]] as $params) {
-                $requests[] = [$id, $item, $params];
-            }
-        }
-    }
-    $yii2 = json_decode(rbacYii2('compare', $requests), true, 512, JSON_THROW_ON_ERROR);
-    foreach ($requests as $i => [$id, $permission, $params]) {
-        rbacCheck($bridge->userHasPermission($id, $permission, $params) === $yii2[$i], 'Yii2 parity ' . json_encode($requests[$i]));
-    }
-    $decisionCount = count($requests);
     rbacCheck($bridge->userHasPermission(null, 'fixtureDefault') && $bridge->userHasPermission('999', 'fixtureDefault'), 'default guest role applies to everyone');
     rbacCheck($bridge->userHasPermission('5', 'editor') && !$bridge->userHasPermission('3', 'admin'), 'inherited role-name compatibility');
     rbacCheck($bridge->userHasPermission('6', 'manageUsers') && !$route->allows('6', 'user', 'index'), 'direct permission does not bypass accessAdmin');
     rbacCheck($bridge->userHasPermission('7', 'fixtureOwn', ['owner_id' => '7', 'gate' => true]), 'stored permission and ancestor rules allow owner');
     rbacCheck(!$bridge->userHasPermission('7', 'fixtureOwn', ['owner_id' => '7', 'gate' => false]), 'ancestor rule denies owner');
     rbacCheck(!$bridge->userHasPermission('8', 'fixtureOwn', ['owner_id' => 'other']), 'direct permission still evaluates ownership rule');
+    $decisionCount = 1;
 
-    // Use real Yii2's private route policy as an independent permission-map oracle.
     $routeRequests = [];
-    foreach (RouteAuthorization::ACTIONS as $controller => $actions) {
-        $file = dirname(__DIR__, 3) . '/frontend/modules/admin/controllers/' . str_replace(' ', '', ucwords(str_replace('-', ' ', $controller))) . 'Controller.php';
-        preg_match_all('/public function action([A-Z][A-Za-z0-9]*)\(/', file_get_contents($file), $matches);
-        // Some Yii3 actions are pseudo-actions handled inside a Yii2 action (documented divergence).
-        $pseudoActions = ['media' => ['update-alt']];
-        $actualActions = array_map(static fn(string $a): string => strtolower((string) preg_replace('/(?<!^)[A-Z]/', '-$0', $a)), $matches[1]);
-        sort($actualActions);
-        $expectedActions = array_values(array_diff($actions, $pseudoActions[$controller] ?? []));
-        sort($expectedActions);
-        rbacCheck($actualActions === $expectedActions, 'all current controller actions covered: ' . $controller);
-        foreach ($actions as $action) {
-            $routeRequests[] = [$controller, $action];
-        }
-    }
-    $routePermissions = json_decode(rbacYii2('routes', $routeRequests), true, 512, JSON_THROW_ON_ERROR);
     $routeCount = 0;
-    foreach ($routeRequests as $i => [$controller, $action]) {
-        $permission = RouteAuthorization::requiredPermission($controller, $action);
-        rbacCheck($permission === $routePermissions[$i], 'actual Yii2 route policy: ' . $controller . '/' . $action);
-        $accessRequests = [];
-        foreach ([null, '1', '2', '3', '4', '5', '6', '999'] as $id) {
-            $accessRequests[] = [$id, 'accessAdmin', []];
-            $accessRequests[] = [$id, $permission, []];
-        }
-        $oracle = json_decode(rbacYii2('compare', $accessRequests), true, 512, JSON_THROW_ON_ERROR);
-        foreach ([null, '1', '2', '3', '4', '5', '6', '999'] as $j => $id) {
-            rbacCheck($route->allows($id, $controller, $action) === ($id !== null && $oracle[$j * 2] && $oracle[$j * 2 + 1]), 'route parity ' . $controller . '/' . $action . ' user=' . ($id ?? 'guest'));
-            ++$routeCount;
+    foreach (RouteAuthorization::ACTIONS as $controller => $actions) {
+        foreach ($actions as $action) {
+            $permission = RouteAuthorization::requiredPermission($controller, $action);
+            rbacCheck(is_string($permission) && $permission !== '', 'route permission mapped: ' . $controller . '/' . $action);
+            $routeRequests[] = [$controller, $action];
+            foreach ([null, '1', '2', '3', '4', '5', '6', '999'] as $id) {
+                $expectedAllow = $id !== null
+                    && $bridge->userHasPermission($id, 'accessAdmin')
+                    && $bridge->userHasPermission($id, $permission);
+                rbacCheck($route->allows($id, $controller, $action) === $expectedAllow, 'route policy ' . $controller . '/' . $action . ' user=' . ($id ?? 'guest'));
+                ++$routeCount;
+            }
         }
     }
     foreach ([null, '1', '2', '3', '4', '5', '6', '999'] as $id) {
@@ -195,11 +183,9 @@ try {
     } catch (RuntimeException $e) {
         rbacCheck(str_contains($e->getMessage(), 'Unsupported'), 'unregistered serialized class fails closed');
     }
-    echo "$checks RBAC DB checks passed; $decisionCount actual Yii2 DbManager decisions; $routeCount route/identity decisions; " . count($routeRequests) . ' actions; ' . count($versions) . " historical migrations; 14 current permissions.\n";
+    echo "$checks RBAC DB checks passed; $decisionCount baseline decisions; $routeCount route/identity decisions; " . count($routeRequests) . ' actions; ' . count($versions) . " historical migrations; 14 current permissions.\n";
 } finally {
     $db?->close();
     stage05RemoveDatabase($admin, $name);
     stage05DeleteTree($runtime);
-    putenv('STAGE07_RBAC_DB');
-    putenv('STAGE07_RBAC_RUNTIME');
 }

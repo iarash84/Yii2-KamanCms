@@ -7,10 +7,12 @@ $file = str_contains($path, "\0") ? false : realpath(__DIR__ . str_replace('/', 
 $publicRoot = realpath(__DIR__);
 $allowedExtensions = ['css', 'js', 'png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'ico', 'woff', 'woff2', 'ttf', 'txt'];
 
-if ($file !== false && $publicRoot !== false && is_file($file)
+if (
+    $file !== false && $publicRoot !== false && is_file($file)
     && str_starts_with($file, $publicRoot . DIRECTORY_SEPARATOR)
     && !str_starts_with(basename($file), '.')
-    && in_array(strtolower(pathinfo($file, PATHINFO_EXTENSION)), $allowedExtensions, true)) {
+    && in_array(strtolower(pathinfo($file, PATHINFO_EXTENSION)), $allowedExtensions, true)
+) {
     return false;
 }
 

@@ -83,8 +83,10 @@ final class MediaStorage
 
     public function delete(?string $relative): void
     {
-        if ($relative === null
-            || preg_match('#\Aupload/media/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9]{40}\.(?:png|jpe?g|gif|webp|pdf)\z#D', $relative) !== 1) {
+        if (
+            $relative === null
+            || preg_match('#\Aupload/media/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9]{40}\.(?:png|jpe?g|gif|webp|pdf)\z#D', $relative) !== 1
+        ) {
             return;
         }
         $root = realpath($this->webroot . '/upload/media');
@@ -92,8 +94,10 @@ final class MediaStorage
             return;
         }
         $path = realpath($this->webroot . '/' . $relative);
-        if ($path === false || !is_file($path) || is_link($this->webroot . '/' . $relative)
-            || !str_starts_with($path, rtrim($root, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR)) {
+        if (
+            $path === false || !is_file($path) || is_link($this->webroot . '/' . $relative)
+            || !str_starts_with($path, rtrim($root, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR)
+        ) {
             return;
         }
         if (!unlink($path)) {

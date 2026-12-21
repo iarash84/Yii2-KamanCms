@@ -41,10 +41,12 @@ final class BackupService
     public function restore(string $json): void
     {
         $data = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
-        if (!is_array($data)
+        if (
+            !is_array($data)
             || !in_array($data['format'] ?? null, ['yii2-kamancms-backup', 'yii2-website-backup'], true)
             || !in_array($data['version'] ?? null, [2, 3], true)
-            || !is_array($data['tables'] ?? null)) {
+            || !is_array($data['tables'] ?? null)
+        ) {
             throw new RuntimeException('Invalid backup format.');
         }
         $tables = $data['tables'];
@@ -78,8 +80,10 @@ final class BackupService
             $expected = array_fill_keys($columns, true);
             $values = [];
             foreach ($rows as $row) {
-                if (!is_array($row) || count($row) !== count($columns)
-                    || array_diff_key($row, $expected) !== [] || array_diff_key($expected, $row) !== []) {
+                if (
+                    !is_array($row) || count($row) !== count($columns)
+                    || array_diff_key($row, $expected) !== [] || array_diff_key($expected, $row) !== []
+                ) {
                     throw new RuntimeException('Backup row column mismatch.');
                 }
                 foreach ($row as $value) {

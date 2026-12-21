@@ -193,12 +193,14 @@ final class Seeder
                 'created_by' => $userId, 'updated_by' => $userId, 'created_at' => $now, 'updated_at' => $now,
             ]);
         }
-        foreach ([
+        foreach (
+            [
             ['خانه', '/', 'main', 10], ['وبلاگ', '/blog', 'main', 20],
             ['نمونه‌کارها', '/sample', 'main', 30], ['خدمات', '/services', 'main', 40],
             ['درباره ما', '/about', 'footer', 10], ['تماس با ما', '/contact', 'footer', 20],
             ['سؤالات متداول', '/faqs', 'footer', 30],
-        ] as [$label, $url, $location, $order]) {
+            ] as [$label, $url, $location, $order]
+        ) {
             $check = $this->scalar(
                 'SELECT id FROM menu_item WHERE label = :label AND location = :location LIMIT 1',
                 ['label' => $label, 'location' => $location],
@@ -211,11 +213,13 @@ final class Seeder
                 ]);
             }
         }
-        foreach ([
+        foreach (
+            [
             ['چطور می‌توانم درخواست خدمات ثبت کنم؟', 'از صفحه درخواست خدمات، مشخصات و جزئیات نیاز خود را ارسال کنید تا کارشناسان با شما تماس بگیرند.'],
             ['زمان پاسخ‌گویی چقدر است؟', 'در روزهای کاری معمولاً کمتر از یک روز کاری پاسخ می‌دهیم.'],
             ['آیا خدمات پشتیبانی ارائه می‌شود؟', 'بله، شرایط پشتیبانی متناسب با نوع پروژه در قرارداد مشخص می‌شود.'],
-        ] as $index => [$question, $answer]) {
+            ] as $index => [$question, $answer]
+        ) {
             if (!$this->exists('faq', 'question', $question)) {
                 $this->insert('faq', [
                     'user_id' => $userId, 'question' => $question, 'answer' => $answer,
@@ -230,18 +234,22 @@ final class Seeder
                 $this->insert('blog_tag', ['name' => $name, 'slug' => $slug]);
                 $tagId = (int) $this->db->lastInsertId();
             }
-            if ($postId !== null && $this->scalar(
-                'SELECT 1 FROM blog_post_tag WHERE post_id = :post AND tag_id = :tag LIMIT 1',
-                ['post' => (int) $postId, 'tag' => (int) $tagId],
-            ) === null) {
+            if (
+                $postId !== null && $this->scalar(
+                    'SELECT 1 FROM blog_post_tag WHERE post_id = :post AND tag_id = :tag LIMIT 1',
+                    ['post' => (int) $postId, 'tag' => (int) $tagId],
+                ) === null
+            ) {
                 $this->insert('blog_post_tag', ['post_id' => (int) $postId, 'tag_id' => (int) $tagId]);
             }
         }
-        foreach ([
+        foreach (
+            [
             ['contact_submission', ['name' => 'کاربر نمونه', 'phone_number' => '02100000000', 'email' => 'contact@example.com', 'subject' => 'درخواست مشاوره', 'body' => 'برای بازطراحی وب‌سایت به مشاوره نیاز دارم.']],
             ['order_submission', ['name' => 'شرکت نمونه', 'company' => 'راهکار نو', 'phone_number' => '02100000001', 'website' => 'https://example.com', 'email' => 'order@example.com', 'description' => 'طراحی و توسعه وب‌سایت شرکتی.']],
             ['opportunity_submission', ['name' => 'متقاضی نمونه', 'phone_number' => '09120000000', 'email' => 'career@example.com']],
-        ] as [$table, $data]) {
+            ] as [$table, $data]
+        ) {
             if (!$this->exists($table, 'email', $data['email'])) {
                 $this->insert($table, $data);
             }

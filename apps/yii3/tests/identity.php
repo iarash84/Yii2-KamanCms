@@ -10,12 +10,7 @@ use Yiisoft\Db\Mysql\Connection;
 use Yiisoft\Db\Mysql\Driver;
 use Yiisoft\Security\PasswordHasher;
 
-$root = dirname(__DIR__, 3);
 require dirname(__DIR__) . '/vendor/autoload.php';
-require $root . '/vendor/autoload.php';
-defined('YII_DEBUG') or define('YII_DEBUG', false);
-defined('YII_ENV') or define('YII_ENV', 'test');
-require $root . '/vendor/yiisoft/yii2/Yii.php';
 
 $checks = 0;
 function identityCheck(bool $ok, string $label): void
@@ -72,13 +67,12 @@ function identityRace(string $name, string $operation, array $arguments): void
     }
 }
 
-$security = new yii\base\Security();
 $hasher = new PasswordHasher();
 $password = 'ValidPassword!2026';
 $newPassword = 'ChangedPassword!2026';
-$yii2Hash = $security->generatePasswordHash($password);
-identityCheck($hasher->validate($password, $yii2Hash), 'Yii3 validates Yii2 bcrypt');
-identityCheck($security->validatePassword($password, PasswordService::hash($password)), 'Yii2 validates native bcrypt');
+$legacyHash = password_hash($password, PASSWORD_BCRYPT);
+identityCheck($hasher->validate($password, $legacyHash), 'Yii3 validates legacy bcrypt hash');
+identityCheck(password_verify($password, PasswordService::hash($password)), 'legacy verifier accepts native bcrypt hash');
 foreach (['', 'short', 'alllowercase1234!', str_repeat('A', 73) . 'a1!'] as $bad) {
     identityReject(static fn() => PasswordService::hash($bad));
 }
@@ -133,7 +127,7 @@ try {
     $owner = $accounts->create($input);
     $identity = $identities->authenticate('owner', $password);
     identityCheck($identity !== null && $identity->getId() === $owner, 'create/authenticate');
-    $db->createCommand()->update('user', ['password_hash' => $yii2Hash], ['id' => $owner])->execute();
+    $db->createCommand()->update('user', ['password_hash' => $legacyHash], ['id' => $owner])->execute();
     identityCheck($identities->authenticate('owner', $password) !== null, 'repository accepts stored Yii2 bcrypt');
     identityCheck($identity->validateAuthKey($identity->authKey) && !$identity->validateAuthKey('wrong'), 'auth key validation');
     identityCheck($identities->authenticate('owner', '') === null && $identities->authenticate('owner', 'wrong') === null, 'bad password');
@@ -177,7 +171,7 @@ try {
     identityCheck(!$accounts->resetPassword($token, $newPassword), 'reset single use');
     identityCheck($identities->findByPasswordResetToken($token) === null, 'consumed reset lookup');
     identityCheck($identities->findIdentity($owner)->authKey !== $key, 'reset rotates auth key');
-    identityCheck($security->validatePassword($password, $identities->findIdentity($owner)->passwordHash), 'Yii2 verifies stored reset password');
+    identityCheck(password_verify($password, $identities->findIdentity($owner)->passwordHash), 'legacy verifier accepts stored reset password');
     $expired = 'expired_' . (time() - 3601);
     $db->createCommand()->update('user', ['password_reset_token' => $expired], ['id' => $owner])->execute();
     identityCheck(!$accounts->resetPassword($expired, $newPassword), 'expired reset denied');

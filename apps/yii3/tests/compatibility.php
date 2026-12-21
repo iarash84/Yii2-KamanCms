@@ -16,7 +16,7 @@ if (getenv('STAGE06_ISOLATED_TARGET') !== '1') {
 }
 $admin = new PDO('mysql:host=127.0.0.1;port=13362;charset=utf8mb4', 'root', '', [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 $actual = strtolower(rtrim(str_replace('\\', '/', (string) $admin->query('SELECT @@datadir')->fetchColumn()), '/'));
-if ($actual !== 'c:/users/admin/.copilot/session-state/da900383-237d-448e-b4ba-c60ebe7476f3/stage05-db') {
+if ($actual !== (getenv('STAGE05_EXPECTED_DATADIR') ?: 'c:/users/admin/.copilot/session-state/da900383-237d-448e-b4ba-c60ebe7476f3/stage05-db')) {
     throw new RuntimeException('Not the dedicated stage06 test instance.');
 }
 $name = 'stage06_compat_' . bin2hex(random_bytes(8));

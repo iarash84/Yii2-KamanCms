@@ -60,7 +60,8 @@ final class AccountService
         $rows = $this->db->createCommand(
             'SELECT u.id, u.username, u.full_name, u.email, u.avatar, u.job_title, u.status, u.created_at,
              (SELECT a.item_name FROM auth_assignment a WHERE a.user_id=u.id AND a.item_name IN (\'editor\',\'admin\',\'superAdmin\') ORDER BY FIELD(a.item_name,\'superAdmin\',\'admin\',\'editor\') LIMIT 1) AS role
-             FROM user u' . $sql . ' ORDER BY u.id LIMIT 20 OFFSET ' . (($page - 1) * 20), $params,
+             FROM user u' . $sql . ' ORDER BY u.id LIMIT 20 OFFSET ' . (($page - 1) * 20),
+            $params,
         )->queryAll();
         return ['rows' => $rows, 'total' => $total, 'page' => $page];
     }
@@ -90,11 +91,20 @@ final class AccountService
             }
             $old = $id === null ? null : $this->requireUser($id)['avatar'];
             switch ($operation) {
-                case 'account-create': $id = $this->create($input); break;
-                case 'account-profile': $this->updateProfile($id, $input); break;
-                case 'account-update': $this->update($id, $input); break;
-                case 'account-delete': $this->delete($id); return [$id, $old];
-                default: throw new InvalidArgumentException('Invalid account operation.');
+                case 'account-create':
+                    $id = $this->create($input);
+                    break;
+                case 'account-profile':
+                    $this->updateProfile($id, $input);
+                    break;
+                case 'account-update':
+                    $this->update($id, $input);
+                    break;
+                case 'account-delete':
+                    $this->delete($id);
+                    return [$id, $old];
+                default:
+                    throw new InvalidArgumentException('Invalid account operation.');
             }
             if ($avatar !== null || $remove) {
                 $this->setAvatar($id, $avatar);
@@ -258,9 +268,12 @@ final class AccountService
         // Serialize role mutations on one stable row, preventing concurrent last-admin demotions.
         $this->guard->assertCompatibleValues('auth_assignment', []);
         $super = $this->db->createCommand("SELECT name FROM auth_item WHERE name = 'superAdmin' AND type = 1 FOR UPDATE")->queryScalar();
-        if ($super === false || ($role !== null && $this->db->createCommand(
-            'SELECT name FROM auth_item WHERE name = :role AND type = 1', [':role' => $role],
-        )->queryScalar() === false)) {
+        if (
+            $super === false || ($role !== null && $this->db->createCommand(
+                'SELECT name FROM auth_item WHERE name = :role AND type = 1',
+                [':role' => $role],
+            )->queryScalar() === false)
+        ) {
             throw new InvalidArgumentException('Invalid role.');
         }
     }

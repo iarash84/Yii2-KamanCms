@@ -2,15 +2,15 @@ FROM node:24-alpine AS frontend-assets
 
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci
-COPY frontend/web/css ./frontend/web/css
-RUN npm run build
+COPY apps/yii3 ./apps/yii3
+RUN npm ci && npm run build
 
 FROM composer:2 AS php-dependencies
 
 WORKDIR /app
-COPY composer.json composer.lock ./
+COPY apps/yii3/composer.json apps/yii3/composer.lock ./apps/yii3/
 RUN composer install \
+    --working-dir=apps/yii3 \
     --no-dev \
     --no-interaction \
     --no-progress \
@@ -36,28 +36,26 @@ RUN apt-get update \
 
 WORKDIR /var/www/html
 COPY . .
-COPY --from=php-dependencies /app/vendor ./vendor
-COPY --from=frontend-assets /app/frontend/web/css/app.css ./frontend/web/css/app.css
+COPY --from=php-dependencies /app/apps/yii3/vendor ./apps/yii3/vendor
+COPY --from=frontend-assets /app/apps/yii3/public/assets/copied/css/app.css ./apps/yii3/public/assets/copied/css/app.css
 COPY docker/apache-vhost.conf /etc/apache2/sites-available/000-default.conf
 
-ENV YII_ENV=prod \
-    YII_DEBUG=0 \
-    APP_ENV_FILE=/var/www/html/storage/config/.env \
-    INSTALL_LOCK_FILE=/var/www/html/storage/config/.install.lock
+ENV APP_ENV=prod \
+    APP_ENV_FILE=/var/www/html/apps/yii3/storage/config/.env \
+    INSTALL_LOCK_FILE=/var/www/html/apps/yii3/storage/config/.install.lock
 
 RUN mkdir -p \
-        console/runtime \
-        frontend/runtime \
-        frontend/web/assets \
-        frontend/web/upload \
-        storage/config \
-        storage/resumes \
+        apps/yii3/runtime \
+        apps/yii3/public/assets \
+        apps/yii3/public/upload \
+        apps/yii3/storage/config \
+        apps/yii3/storage/resumes \
+        apps/yii3/storage/analytics-queue \
     && chown -R www-data:www-data \
-        console/runtime \
-        frontend/runtime \
-        frontend/web/assets \
-        frontend/web/upload \
-        storage
+        apps/yii3/runtime \
+        apps/yii3/public/assets \
+        apps/yii3/public/upload \
+        apps/yii3/storage
 
-VOLUME ["/var/www/html/storage", "/var/www/html/frontend/web/upload"]
+VOLUME ["/var/www/html/apps/yii3/storage", "/var/www/html/apps/yii3/public/upload"]
 EXPOSE 80

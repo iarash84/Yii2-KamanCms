@@ -79,12 +79,6 @@ use HttpSoft\Message\UriFactory;
 
 $rootPath = dirname(__DIR__);
 $runtimePath = RuntimePath::resolve($rootPath);
-// Reuse installed Symfony mail/MIME without bootstrapping Yii2 or changing manifests.
-if (!interface_exists(Symfony\Component\Mailer\MailerInterface::class)) {
-    $installedLoader = require dirname($rootPath, 2) . '/vendor/autoload.php';
-    $installedLoader->unregister();
-    $installedLoader->register(false); // Native app dependencies keep precedence.
-}
 Kaman\Yii3\Infrastructure\Environment::database();
 
 $definitions = require $rootPath . '/vendor/yiisoft/form-model/config/di.php';

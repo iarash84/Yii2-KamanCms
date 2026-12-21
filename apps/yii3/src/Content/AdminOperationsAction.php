@@ -144,7 +144,8 @@ final class AdminOperationsAction
                     if ($id < 1 || $this->findMedia($id) === null) {
                         continue;
                     }
-                    $this->db->createCommand()->update('media',
+                    $this->db->createCommand()->update(
+                        'media',
                         ['alt_text' => mb_substr(trim((string) $altText), 0, 255), 'updated_at' => time()],
                         ['id' => $id],
                     )->execute();
@@ -159,8 +160,10 @@ final class AdminOperationsAction
                 if ($row !== null) {
                     $altTexts = is_array($post['alt_text'] ?? null) ? $post['alt_text'] : [];
                     $alt = is_scalar($altTexts[$id] ?? null) ? trim((string) $altTexts[$id]) : '';
-                    $this->db->createCommand()->update('media',
-                        ['alt_text' => mb_substr($alt, 0, 255), 'updated_at' => time()], ['id' => $id],
+                    $this->db->createCommand()->update(
+                        'media',
+                        ['alt_text' => mb_substr($alt, 0, 255), 'updated_at' => time()],
+                        ['id' => $id],
                     )->execute();
                     $this->flash('success', $this->t('Alternative text updated.'));
                 }
@@ -416,8 +419,10 @@ final class AdminOperationsAction
                     $errors[] = $this->t('{attribute} is too long.', ['attribute' => $field]);
                 } elseif ($values[$field] !== '') {
                     $scheme = parse_url($values[$field], PHP_URL_SCHEME);
-                    if (filter_var($values[$field], FILTER_VALIDATE_URL) === false
-                        || !in_array(is_string($scheme) ? strtolower($scheme) : '', ['http', 'https'], true)) {
+                    if (
+                        filter_var($values[$field], FILTER_VALIDATE_URL) === false
+                        || !in_array(is_string($scheme) ? strtolower($scheme) : '', ['http', 'https'], true)
+                    ) {
                         $errors[] = $this->t('{attribute} is not a valid URL.', ['attribute' => $field]);
                     }
                 }
@@ -558,9 +563,11 @@ final class AdminOperationsAction
             . '<div class="form-group"><label for="email-from-email">' . $this->e($this->t('Sender email')) . '</label><input id="email-from-email" dir="ltr" type="email" name="EmailSettingsForm[fromEmail]" value="' . $this->e($values['fromEmail']) . '"></div>'
             . '<div class="form-group"><label for="email-from-name">' . $this->e($this->t('Sender name')) . '</label><input id="email-from-name" type="text" name="EmailSettingsForm[fromName]" value="' . $this->e($values['fromName']) . '"></div>'
             . '<div class="form-group"><label for="email-notification-email">' . $this->e($this->t('Notification recipient')) . '</label><input id="email-notification-email" dir="ltr" type="email" name="EmailSettingsForm[notificationEmail]" value="' . $this->e($values['notificationEmail']) . '"></div>';
-        foreach (['fileTransport' => 'Write emails to files', 'notifyContact' => 'Contact notifications',
+        foreach (
+            ['fileTransport' => 'Write emails to files', 'notifyContact' => 'Contact notifications',
                      'notifyOrder' => 'Service request notifications', 'notifyOpportunity' => 'Opportunity notifications',
-                     'notifyAdmins' => 'Email active admins for each new notification'] as $field => $label) {
+                     'notifyAdmins' => 'Email active admins for each new notification'] as $field => $label
+        ) {
             $html .= '<input type="hidden" name="EmailSettingsForm[' . $field . ']" value="0">'
                 . '<label><input type="checkbox" name="EmailSettingsForm[' . $field . ']" value="1"' . ($values[$field] === '1' ? ' checked' : '') . '> ' . $this->e($this->t($label)) . '</label>';
         }
@@ -583,10 +590,12 @@ final class AdminOperationsAction
             $options['auto_tls'] = false;
         }
         $dsn = new \Symfony\Component\Mailer\Transport\Dsn(
-            $encryption === 'ssl' ? 'smtps' : 'smtp', $values['smtpHost'],
+            $encryption === 'ssl' ? 'smtps' : 'smtp',
+            $values['smtpHost'],
             $values['smtpUsername'] !== '' ? $values['smtpUsername'] : null,
             $existing !== '' ? $existing : null,
-            (int) $values['smtpPort'], $options,
+            (int) $values['smtpPort'],
+            $options,
         );
         $transport = (new \Symfony\Component\Mailer\Transport\Smtp\EsmtpTransportFactory())->create($dsn);
         $transport->getStream()->setTimeout(10);
@@ -980,8 +989,10 @@ final class AdminOperationsAction
         if ($resume !== '' && preg_match('/\A[A-Za-z0-9_-]+\.pdf\z/i', $resume) === 1) {
             $root = realpath($this->resumePath);
             $path = $root === false ? false : realpath($root . DIRECTORY_SEPARATOR . $resume);
-            if ($root !== false && $path !== false && is_file($path) && !is_link($root . DIRECTORY_SEPARATOR . $resume)
-                && dirname($path) === $root) {
+            if (
+                $root !== false && $path !== false && is_file($path) && !is_link($root . DIRECTORY_SEPARATOR . $resume)
+                && dirname($path) === $root
+            ) {
                 @unlink($path);
             }
         }

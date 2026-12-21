@@ -1,33 +1,25 @@
 # معماری KamanCMS
 
-این سند نمای معماری فعلی پروژه را توضیح می‌دهد. هدف آن معرفی ساختار موجود است، نه پیشنهاد یک لایه یا الگوی جدید.
+برنامه روی Yii3 اجرا می‌شود. کد اجرایی Yii2 و وابستگی‌های runtime آن حذف شده‌اند؛ اما نام جدول‌ها، ستون‌ها، تاریخچهٔ ۲۲ migration و قالب داده‌های ذخیره‌شده برای ارتقای نصب‌های قدیمی حفظ شده‌اند.
 
 ## نمای کلی
-
-KamanCMS یک برنامه Yii2 با ساختار پیشرفته است که در این پروژه بخش عمومی و پنل مدیریت هر دو در `frontend` قرار دارند. کدهای مشترک در `common`، فرمان‌های CLI و migrationها در `console` و تست‌ها در `tests` قرار گرفته‌اند.
 
 ```text
 Browser / API client
         |
         v
-frontend/web (Document Root, entry scripts)
+apps/yii3/public (Document Root, index.php, install.php, router.php)
         |
         v
-Yii application bootstrap + config
+Yii3 HTTP application (yiisoft/yii-http) + DI definitions in config/di-web.php
         |
-        +--> frontend/controllers       صفحات عمومی
-        |
-        +--> frontend/modules/admin     پنل مدیریت و RBAC
-        |
-        +--> frontend/models             ActiveRecord و Form Modelها
-        |
-        +--> frontend/services           عملیات چندمرحله‌ای و زیرساختی
-        |
-        +--> common/components           اجزای مشترک مانند upload و analytics
-        |
+        +--> src/Web            middleware، session، CSRF، احراز هویت، حساب کاربری
+        +--> src/Content        صفحات عمومی، محتوا، فرم‌ها، پنل مدیریت، Analytics
+        +--> src/Rbac           بررسی دسترسی و سازگاری RBAC قدیمی
+        +--> src/Infrastructure دیتابیس، تنظیمات، cache، lock، backup، سازگاری داده
+        +--> src/Console        CLI، نصب‌کننده، migrator، seeder و migrationها
         v
-Yii ActiveRecord / Query Builder
-        |
+Yiisoft DB / PDO
         v
 MySQL / MariaDB
 ```
@@ -36,101 +28,55 @@ MySQL / MariaDB
 
 | مسیر | مسئولیت |
 | --- | --- |
-| `common/config` | تنظیمات مشترک، bootstrap و بارگذاری Environment |
-| `common/components` | اجزای قابل استفاده مجدد مانند `SecureUpload` و پردازش Analytics |
-| `common/models` | مدل‌های مشترک مانند User، LoginForm و Log |
-| `common/validators` | اعتبارسنجی‌های سفارشی فرم‌ها |
-| `common/installer` | منطق سرویس و Workflow نصب‌کننده |
-| `console/controllers` | فرمان‌های `yii` مانند install و seed |
-| `console/migrations` | ساخت و تغییر schema و RBAC دیتابیس |
-| `frontend/controllers` | Controllerهای سایت عمومی |
-| `frontend/modules/admin` | Module، Controller و Viewهای پنل مدیریت |
-| `frontend/models` | مدل‌های دامنه، Search Modelها و Form Modelهای frontend |
-| `frontend/services` | عملیات سطح application مانند Backup و Notification |
-| `frontend/views` | قالب و Viewهای عمومی |
-| `frontend/web` | Document Root، assetهای CSS/JS، upload عمومی و entry script |
-| `tests` | تست‌های unit، integration و ابزار نصب تست |
+| `apps/yii3/config/di-web.php` | سرویس‌ها، مسیرها، middleware pipelines و مسیرهای runtime |
+| `apps/yii3/src/Web` | ورود، خروج، بازیابی رمز، حساب کاربری، کوکی و session |
+| `apps/yii3/src/Content` | سایت عمومی، وبلاگ، جست‌وجو، فرم‌های عمومی، پنل مدیریت و audit |
+| `apps/yii3/src/Rbac` | کنترل دسترسی مسیرها و پل سازگاری با ردیف‌های RBAC قدیمی |
+| `apps/yii3/src/Infrastructure` | اتصال دیتابیس، `SystemSettings`، `FileCache`، `FileLock`، `BackupService`، `DataCompatibility` |
+| `apps/yii3/src/Console` | `Cli`، `InstallerService`، `InstallerWorkflow`، `Migrator`، `History`، `Seeder`، Analytics و ۲۲ migration تاریخی |
+| `apps/yii3/views` و `messages` | قالب‌ها و ترجمه‌ها |
+| `apps/yii3/public` | Document Root، entry scriptها، CSS/JS، تصاویر و upload |
+| `apps/yii3/tests` | تست‌های standalone PHP و ابزار اجرای همهٔ تست‌ها |
 
-ریشه مخزن نباید Document Root وب‌سرور باشد؛ Document Root باید `frontend/web` باشد.
+ریشه مخزن نباید Document Root وب‌سرور باشد؛ Document Root باید `apps/yii3/public` باشد.
 
-## چرخه پردازش Request
+## چرخه پردازش درخواست
 
-1. وب‌سرور درخواست را به `frontend/web/index.php` یا Router مربوط به آن می‌رساند.
-2. Yii با bootstrap و configurationهای مشترک و frontend ساخته می‌شود.
-3. URL Manager مسیر را به route، controller و action تبدیل می‌کند.
-4. Filterهای controller اجرا می‌شوند؛ برای نمونه VerbFilter، AccessControl و کنترل‌های احراز هویت.
-5. در مسیرهای admin، `frontend/modules/admin/Module.php` ابتدا guest بودن و permission لازم را بررسی می‌کند.
-6. Controller ورودی را از Request می‌گیرد، Form Model یا ActiveRecord را load و validate می‌کند.
-7. برای عملیات چندمرحله‌ای، Controller سرویس موجود در `frontend/services` یا component مشترک را صدا می‌زند.
-8. Model با ActiveRecord یا Query Builder به دیتابیس متصل می‌شود.
-9. Controller View را render می‌کند یا Response، redirect، فایل یا JSON برمی‌گرداند.
-10. Layout و View خروجی HTML را با helperهای Yii encode و render می‌کنند و assetهای frontend بارگذاری می‌شوند.
-
-## Controller، Service و Model
-
-### Controller
-
-Controller مرز HTTP است و باید کارهای زیر را انجام دهد:
-
-- دریافت و اعتبارسنجی نوع درخواست و پارامترهای route
-- load کردن داده در Model/Form Model
-- اجرای authorization و محدودیت method
-- هماهنگ‌کردن Model و Service
-- انتخاب Response مناسب
-
-منطق سنگین backup، اعلان، upload یا پردازش چند مدل نباید در Controller تکرار شود. قبل از ایجاد Service جدید، `frontend/services` و `common/components` را بررسی کنید.
-
-### Service و Component
-
-Service برای یک عملیات application-level که چند مرحله، چند مدل، transaction، فایل یا cache را درگیر می‌کند مناسب است؛ مانند `BackupService` و `NotificationService`. Component مشترک باید مستقل از یک feature خاص و قابل استفاده در چند application باشد؛ مانند `SecureUpload`.
-
-Service نباید مسئول route یا render کردن View باشد. خطاهای قابل نمایش را به شکل exception کنترل‌شده یا نتیجه مشخص به Controller برگرداند.
-
-### Model و Database
-
-- ActiveRecordهای `frontend/models` و `common/models` نماینده جدول‌ها و روابط هستند.
-- Form Modelها ورودی و validation سناریوهای فرم را نگهداری می‌کنند.
-- Search Modelها query و فیلترهای Grid را نگهداری می‌کنند.
-- queryهای ساده می‌توانند در Model یا query object موجود باشند؛ queryهای چندمرحله‌ای و تکرارشونده باید محل مشخص و قابل تست داشته باشند.
-- تغییر schema فقط از طریق migration انجام می‌شود.
-- نام جدول و ستون‌ها از `snake_case` پیروی می‌کند.
+1. وب‌سرور یا `router.php` درخواست را به `apps/yii3/public/index.php` می‌رساند.
+2. `HttpApplicationRunner` با `AppConfig` و `config/di-web.php` برنامه را می‌سازد.
+3. middlewareها به ترتیب اجرا می‌شوند: session و کوکی، شناسایی کاربر، Maintenance، CSRF، Analytics، مسیریابی و کنترل دسترسی.
+4. مسیرها در `config/di-web.php` تعریف شده‌اند و actionها در `src/Content`، `src/Web` یا `src/Security` قرار دارند.
+5. action ورودی را می‌خواند، permission را بررسی می‌کند، از سرویس‌ها و `ConnectionInterface` استفاده می‌کند و پاسخ HTML، redirect، JSON یا فایل برمی‌گرداند.
+6. خطاهای پیش‌بینی‌نشده در `AppErrorMiddleware` به پاسخ 500 بدون افشای جزئیات تبدیل و در log ثبت می‌شوند.
 
 ## Configuration و Environment
 
-تنظیمات مشترک در `common/config` و تنظیمات application در configهای مربوط به frontend/console قرار دارند. `common/config/env.php` مقدارهای فایل `.env` را فقط برای نام‌های معتبر Environment می‌خواند و مقدار Environment موجود را override نمی‌کند.
+`Environment` فایل `apps/yii3/.env` (یا مسیر `APP_ENV_FILE`) را می‌خواند و متغیرهای از قبل تنظیم‌شده را بازنویسی نمی‌کند. مسیر runtime پیش‌فرض `apps/yii3/runtime` است و در تست‌ها با `STAGE05_RUNTIME_PATH` یا `STAGE12_RUNTIME_PATH` جدا می‌شود. جزئیات متغیرها در [راهنمای تنظیمات](configuration.md) آمده است.
 
-Secretها، رمزها و کلیدها نباید commit شوند. برای توسعه از `.env.example` کپی بگیرید. در Production از Environment Variable یا Secret Manager استفاده کنید. بعد از تغییر configuration، cache و رفتار محیط (`YII_ENV` و `YII_DEBUG`) را بررسی کنید.
+## Migration و سازگاری داده
 
-## Migration
-
-Migrationها در `console/migrations` به ترتیب timestamp اجرا می‌شوند. هر migration باید:
-
-- فقط schema یا داده‌ای را تغییر دهد که به feature مربوط است.
-- `safeUp()` و در صورت امکان `safeDown()` داشته باشد.
-- index و foreign key لازم را صریح تعریف کند.
-- برای داده‌های موجود و نصب تازه قابل اجرا باشد.
-- همراه تست یا به‌روزرسانی تست‌های integration ارائه شود.
-
-فرمان‌های اصلی:
-
-```powershell
-php yii migrate --interactive=0
-php yii migrate/down 1 --interactive=0
-```
-
-قبل از migration روی محیط واقعی از دیتابیس backup بگیرید.
+- تاریخچهٔ migrationها در `apps/yii3/src/Console/Migrations` و `src/Console/History.php` است: ۲۲ نسخه با همان نام‌های قدیمی و جدول `migration`.
+- `Migrator` نسخه‌های اجراشده را از جدول `migration` می‌خواند و نسخه‌های غایب را به ترتیب اجرا می‌کند؛ نصب‌های قدیمی بدون تغییر تاریخچه ارتقا می‌یابند.
+- `DataCompatibility` و `config/data-contract.php` قرارداد ۲۹ جدول برنامه (`legacy29`) را برای نوشتن‌های سازگار بررسی می‌کنند.
+- تغییر schema در آینده فقط با migration جدید و بدون حذف داده‌های موجود انجام می‌شود.
+- رمزها و توکن‌های قدیمی با `password_hash`/`password_verify` و فرمت‌های مستند پشتیبانی می‌شوند؛ runtime Yii2 بارگذاری نمی‌شود.
+- `Yii2RbacBridge` نام تاریخی یک سرویس داخلی Yii3 برای خواندن ردیف‌های RBAC قدیمی است و به کتابخانهٔ Yii2 وابسته نیست.
 
 ## Frontend و Assetها
 
-- Viewهای عمومی در `frontend/views` و Viewهای admin در `frontend/modules/admin/views` هستند.
-- CSS ورودی Tailwind در `frontend/web/css/src/app.css` است.
-- `frontend/web/css/app.css` خروجی build است و دستی ویرایش نمی‌شود.
-- tokenها و قواعد اختصاصی در `frontend/web/css/design-system.css` قرار دارند.
-- JavaScript بدون framework در `frontend/web/js/app.js` نگهداری می‌شود.
-- فونت‌ها و تصاویر در `frontend/web/fonts` و `frontend/web/img` قرار دارند.
-
-پس از تغییر کلاس‌های Tailwind یا View، `npm run build` اجرا و تغییر خروجی بررسی شود.
+- Viewهای عمومی و مدیریت در `apps/yii3/views`.
+- ورودی Tailwind در `apps/yii3/public/assets/copied/css/src/app.css` و خروجی build در `apps/yii3/public/assets/copied/css/app.css` است.
+- `design-system.css` توکن‌ها و قواعد اختصاصی و `fonts.css` فونت‌ها را نگه می‌دارد.
+- JavaScript بدون framework در `apps/yii3/public/js`.
+- تصاویر و فونت‌ها در `apps/yii3/public/img` و `assets`.
+- پس از تغییر کلاس‌ها یا Viewها `npm run build` اجرا و تغییر `app.css` بررسی می‌شود.
 
 ## نقاط امنیتی معماری
 
-مسیرهای admin به authentication و RBAC نیاز دارند. عملیات تغییردهنده باید POST و CSRF داشته باشند. فایل‌ها باید از مسیر `SecureUpload` عبور کنند. داده خروجی در View باید encode شود مگر اینکه منبع و پاک‌سازی HTML مشخصاً امن باشد. فایل‌های upload و secret نباید خارج از سیاست پروژه در Git یا Document Root قرار گیرند.
+- مسیرهای مدیریت به احراز هویت و RBAC نیاز دارند؛ پیش‌فرض رد است مگر مسیر عمومی ثبت شده باشد.
+- عملیات تغییردهنده POST و CSRF معتبر می‌خواهند.
+- آپلودها با بررسی اندازه، پسوند، MIME و نام تولیدشده توسط سرور ذخیره می‌شوند.
+- HTML ذخیره‌شده برای نمایش عمومی با HTML Purifier پاک‌سازی می‌شود.
+- رزومه‌ها در `apps/yii3/storage/resumes` خارج از Document Root و دانلود آن‌ها از مسیر محافظت‌شده انجام می‌شود.
+- تنظیمات حساس با `APP_DATA_ENCRYPTION_KEY` رمزنگاری می‌شوند.
+- پاسخ‌های خطا و logها از افشای رمز، token و مسیرهای حساس جلوگیری می‌کنند.

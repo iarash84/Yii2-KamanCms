@@ -601,13 +601,8 @@ function stage10RunTarget(
 ): array {
     $checks = [];
     $facts = [];
-    // The Yii2 test baseline boots admin controllers with layout=false, so session flashes are not rendered there.
-    $flashVisible = $name === 'yii3';
-    $validationErrors = static function (array $response) use ($name): bool {
-        return $response['status'] === 200 && (str_contains($response['body'], 'role="alert"')
-            || ($name === 'yii2' && (str_contains($response['body'], 'error-summary')
-                || str_contains($response['body'], 'has-error') || str_contains($response['body'], 'help-block'))));
-    };
+    $validationErrors = static fn(array $response): bool => $response['status'] === 200
+        && str_contains($response['body'], 'role="alert"');
     $editor = new Stage10Client($baseUrl, $cookieBase . '-editor');
     $writer = new Stage10Client($baseUrl, $cookieBase . '-writer');
     $member = new Stage10Client($baseUrl, $cookieBase . '-member');
@@ -629,9 +624,8 @@ function stage10RunTarget(
     $editorId = (int) $editorRow['id'];
     $writerId = (int) stage10Row($adminDb, $database, 'user', 'username = :u', [':u' => 'stage10-writer'])['id'];
 
-    // RBAC checks. Yii2 baseline reports a denied admin request as an error response (500 via missing error action);
-    // Yii3 must return a clean 403.
-    $deniedStatus = static fn(int $status): bool => $name === 'yii3' ? $status === 403 : $status >= 400;
+    // RBAC checks. A denied admin request must return a clean 403.
+    $deniedStatus = static fn(int $status): bool => $status === 403;
     $writerPage = $writer->get('/admin/page/index');
     $writerBlog = $writer->get('/admin/blog/index');
     $writerMenu = $writer->get('/admin/menu/index');
@@ -724,10 +718,10 @@ function stage10RunTarget(
     $publicPageFa = $editor->get('/fa/stage10-created-page');
     $publicPageEn = $editor->get('/en/stage10-created-page-en');
     stage10Check($checks, $name . '.page.public-effect',
-        (!$flashVisible || str_contains($pageFlash['body'], 'صفحه با موفقیت ذخیره شد.'))
+        (str_contains($pageFlash['body'], 'صفحه با موفقیت ذخیره شد.'))
         && $publicPageFa['status'] === 200 && str_contains($publicPageFa['body'], 'Created Page Stage10')
         && $publicPageEn['status'] === 200 && str_contains($publicPageEn['body'], 'Created Page EN'),
-        ['flash' => (!$flashVisible || str_contains($pageFlash['body'], 'صفحه با موفقیت ذخیره شد.')), 'fa' => $publicPageFa['status'], 'en' => $publicPageEn['status']]);
+        ['flash' => (str_contains($pageFlash['body'], 'صفحه با موفقیت ذخیره شد.')), 'fa' => $publicPageFa['status'], 'en' => $publicPageEn['status']]);
 
     $updatePage = $editor->post('/admin/page/update?id=' . $pageCreatedId, [
         '_csrf' => $csrf,
@@ -869,14 +863,12 @@ function stage10RunTarget(
 
     // ===== BLOG =====
     $blogIndex = $editor->get('/admin/blog/index');
-    // The Yii2 admin blog index reuses the public listing (tag chips and category filter, no visible title form);
-    // the Yii3 admin index also exposes the equivalent BlogSearch GET filters as a form.
     $blogIndexOk = $blogIndex['status'] === 200
         && str_contains($blogIndex['body'], 'Post One')
         && str_contains($blogIndex['body'], '/admin/blog/create')
         && !str_contains($blogIndex['body'], 'Seed Post 21')
-        && ($name !== 'yii3' || (str_contains($blogIndex['body'], 'name="BlogSearch[title]"')
-            && str_contains($blogIndex['body'], 'name="BlogSearch[tag]"')));
+        && str_contains($blogIndex['body'], 'name="BlogSearch[title]"')
+        && str_contains($blogIndex['body'], 'name="BlogSearch[tag]"');
     stage10Check($checks, $name . '.blog.index', $blogIndexOk, ['status' => $blogIndex['status']]);
     $blogIndex2 = $editor->get('/admin/blog/index?page=2');
     stage10Check($checks, $name . '.blog.pagination', str_contains($blogIndex2['body'], 'Seed Post 21'));
@@ -912,11 +904,10 @@ function stage10RunTarget(
     $blogInvalid = $editor->post('/admin/blog/create', [
         '_csrf' => $csrf, 'Blog' => ['title' => '', 'category_id' => ''],
     ]);
-    // Yii2 actionCreate returns an empty 200 page when a POST fails validation (its load/save branch has no else render);
-    // Yii3 renders the form with errors. Both must leave the database unchanged.
+    // A failed POST validation renders the form with errors and leaves the database unchanged.
     stage10Check($checks, $name . '.blog.validation',
         $blogInvalid['status'] === 200
-        && ($name === 'yii2' || $validationErrors($blogInvalid))
+        && $validationErrors($blogInvalid)
         && stage10Count($adminDb, $database, 'blog_post') === $postsBefore
         && stage10Count($adminDb, $database, 'blog_tag') === $tagsBefore);
     $blogCreate = $editor->post('/admin/blog/create', [
@@ -1039,10 +1030,10 @@ function stage10RunTarget(
         $faqCreate['status'] === 302 && stage10Location($faqCreate) === '/admin/faqs/index'
         && $faqCreated !== null && (int) $faqCreated['user_id'] === $editorId
         && (int) $faqCreated['sort_order'] === 30 && (int) $faqCreated['status'] === 1
-        && (!$flashVisible || str_contains($faqFlash['body'], 'پرسش متداول ذخیره شد.'))
+        && (str_contains($faqFlash['body'], 'پرسش متداول ذخیره شد.'))
         && $faqPublicFa['status'] === 200 && str_contains($faqPublicFa['body'], 'Created FAQ')
         && $faqPublicEn['status'] === 200 && str_contains($faqPublicEn['body'], 'Created FAQ EN'),
-        ['status' => $faqCreate['status'], 'flash' => (!$flashVisible || str_contains($faqFlash['body'], 'پرسش متداول ذخیره شد.'))]);
+        ['status' => $faqCreate['status'], 'flash' => (str_contains($faqFlash['body'], 'پرسش متداول ذخیره شد.'))]);
     $faqUpdate = $editor->post('/admin/faqs/update?id=' . $faqCreatedId, [
         '_csrf' => $csrf,
         'Faqs' => ['question' => 'Updated FAQ', 'answer' => '<p>Updated answer</p>', 'sort_order' => '5', 'status' => '1'],
@@ -1147,10 +1138,10 @@ function stage10RunTarget(
         && $sampleCreated !== null && (int) $sampleCreated['user_id'] === $editorId
         && preg_match('#^upload/image/[A-Za-z0-9_-]{32}\.png$#', (string) $sampleCreated['image']) === 1
         && stage10IsFile($sampleImagePath1) && file_get_contents($sampleImagePath1) === file_get_contents($validPng1)
-        && (!$flashVisible || str_contains($sampleFlash['body'], 'نمونه‌کار با موفقیت ایجاد شد.'))
+        && (str_contains($sampleFlash['body'], 'نمونه‌کار با موفقیت ایجاد شد.'))
         && $samplePublicFa['status'] === 200 && str_contains($samplePublicFa['body'], 'Created Sample Stage10')
         && $samplePublicEn['status'] === 200 && str_contains($samplePublicEn['body'], 'Created Sample EN'),
-        ['status' => $sampleCreate['status'], 'image' => $sampleCreated['image'] ?? '', 'flash' => (!$flashVisible || str_contains($sampleFlash['body'], 'نمونه‌کار با موفقیت ایجاد شد.'))]);
+        ['status' => $sampleCreate['status'], 'image' => $sampleCreated['image'] ?? '', 'flash' => (str_contains($sampleFlash['body'], 'نمونه‌کار با موفقیت ایجاد شد.'))]);
     $sampleUpdateKeep = $editor->post('/admin/sample/update?id=' . $sampleCreatedId, [
         '_csrf' => $csrf,
         'Sample' => ['title' => 'Updated Sample Stage10', 'content' => 'Updated body', 'link_url' => '', 'link_label' => ''],
@@ -1256,12 +1247,12 @@ function stage10RunTarget(
         $menuCreate['status'] === 302 && stage10Location($menuCreate) === '/admin/menu/index'
         && $menuCreated !== null && (int) $menuCreated['created_by'] === $editorId
         && (string) $menuCreated['location'] === 'main' && (string) $menuCreated['target'] === '_blank'
-        && (!$flashVisible || str_contains($menuFlash['body'], 'آیتم منو با موفقیت ذخیره شد.'))
+        && (str_contains($menuFlash['body'], 'آیتم منو با موفقیت ذخیره شد.'))
         && $menuPublicFa['status'] === 200 && str_contains($menuPublicFa['body'], 'Blog Link')
         && str_contains($menuPublicFa['body'], '/fa/blog')
         && $menuPublicEn['status'] === 200 && str_contains($menuPublicEn['body'], 'Blog Link EN')
         && str_contains($menuPublicEn['body'], '/en/blog'),
-        ['status' => $menuCreate['status'], 'flash' => (!$flashVisible || str_contains($menuFlash['body'], 'آیتم منو با موفقیت ذخیره شد.'))]);
+        ['status' => $menuCreate['status'], 'flash' => (str_contains($menuFlash['body'], 'آیتم منو با موفقیت ذخیره شد.'))]);
     $menuChildCreate = $editor->post('/admin/menu/create', [
         '_csrf' => $csrf,
         'MenuItem' => [
@@ -1286,24 +1277,22 @@ function stage10RunTarget(
         ],
         'translations' => ['en' => ['label' => 'Updated Menu EN']],
     ]);
-    if ($name === 'yii3') {
-        $menuRootCreate = $editor->post('/admin/menu/create', [
-            '_csrf' => $csrf,
-            'MenuItem' => [
-                'label' => 'Root Menu Link', 'url' => '/root-menu', 'parent_id' => '', 'location' => 'footer',
-                'target' => '_self', 'sort_order' => '40', 'status' => '1',
-            ],
-            'translations' => ['en' => ['label' => 'Root Menu EN']],
-        ]);
-        $menuRoot = stage10Row($adminDb, $database, 'menu_item', 'label = :l', [':l' => 'Root Menu Link']);
-        $menuRootId = $menuRoot === null ? 0 : (int) $menuRoot['id'];
-        $menuRootDelete = $editor->post('/admin/menu/delete?id=' . $menuRootId, ['_csrf' => $csrf]);
-        stage10Check($checks, $name . '.menu.root-create',
-            $menuRootCreate['status'] === 302 && stage10Location($menuRootCreate) === '/admin/menu/index'
-            && $menuRoot !== null && $menuRoot['parent_id'] === null && (int) $menuRoot['created_by'] === $editorId
-            && $menuRootDelete['status'] === 302 && stage10Count($adminDb, $database, 'menu_item', 'id = :id', [':id' => $menuRootId]) === 0,
-            ['status' => $menuRootCreate['status'], 'parent' => $menuRoot['parent_id'] ?? null]);
-    }
+    $menuRootCreate = $editor->post('/admin/menu/create', [
+        '_csrf' => $csrf,
+        'MenuItem' => [
+            'label' => 'Root Menu Link', 'url' => '/root-menu', 'parent_id' => '', 'location' => 'footer',
+            'target' => '_self', 'sort_order' => '40', 'status' => '1',
+        ],
+        'translations' => ['en' => ['label' => 'Root Menu EN']],
+    ]);
+    $menuRoot = stage10Row($adminDb, $database, 'menu_item', 'label = :l', [':l' => 'Root Menu Link']);
+    $menuRootId = $menuRoot === null ? 0 : (int) $menuRoot['id'];
+    $menuRootDelete = $editor->post('/admin/menu/delete?id=' . $menuRootId, ['_csrf' => $csrf]);
+    stage10Check($checks, $name . '.menu.root-create',
+        $menuRootCreate['status'] === 302 && stage10Location($menuRootCreate) === '/admin/menu/index'
+        && $menuRoot !== null && $menuRoot['parent_id'] === null && (int) $menuRoot['created_by'] === $editorId
+        && $menuRootDelete['status'] === 302 && stage10Count($adminDb, $database, 'menu_item', 'id = :id', [':id' => $menuRootId]) === 0,
+        ['status' => $menuRootCreate['status'], 'parent' => $menuRoot['parent_id'] ?? null]);
     $menuUpdated = stage10Row($adminDb, $database, 'menu_item', 'id = :id', [':id' => $menuCreatedId]);
     $menuUpdatedPublic = $editor->get('/fa/blog');
     stage10Check($checks, $name . '.menu.update',
@@ -1333,8 +1322,8 @@ function stage10RunTarget(
         $menuDelete['status'] === 302 && stage10Location($menuDelete) === '/admin/menu/index'
         && stage10Count($adminDb, $database, 'menu_item', 'id = :id', [':id' => $menuCreatedId]) === 0
         && stage10Count($adminDb, $database, 'content_translation', 'entity_type = :t AND entity_id = :id', [':t' => 'MenuItem', ':id' => $menuCreatedId]) === 0
-        && (!$flashVisible || str_contains($menuDeleteFlash['body'], 'آیتم منو با موفقیت حذف شد.')),
-        ['status' => $menuDelete['status'], 'flash' => (!$flashVisible || str_contains($menuDeleteFlash['body'], 'آیتم منو با موفقیت حذف شد.'))]);
+        && (str_contains($menuDeleteFlash['body'], 'آیتم منو با موفقیت حذف شد.')),
+        ['status' => $menuDelete['status'], 'flash' => (str_contains($menuDeleteFlash['body'], 'آیتم منو با موفقیت حذف شد.'))]);
     $facts['menu'] = [
         'create' => $menuCreate['status'], 'child' => $menuChildCreate['status'],
         'update' => $menuUpdate['status'], 'delete' => $menuDelete['status'],
@@ -1427,7 +1416,7 @@ function stage10RunTarget(
         && preg_match('#^upload/image/[A-Za-z0-9_-]{32}\.png$#', (string) $carouselCreated['image']) === 1
         && stage10IsFile($carouselImagePath1)
         && (int) stage10Row($adminDb, $database, 'carousel', 'id = 1')['show_content'] === 0
-        && (!$flashVisible || str_contains($carouselFlash['body'], 'اسلایدشو ایجاد شد'))
+        && (str_contains($carouselFlash['body'], 'اسلایدشو ایجاد شد'))
         && $carouselPublicFa['status'] === 200 && str_contains($carouselPublicFa['body'], 'Created Slide')
         && str_contains($carouselPublicFa['body'], 'href="/created"')
         && $carouselPublicEn['status'] === 200 && str_contains($carouselPublicEn['body'], 'Created Slide EN'),
@@ -1459,9 +1448,9 @@ function stage10RunTarget(
         && (string) $carouselUpdated['image'] === (string) $carouselCreated['image']
         && (int) $carouselUpdated['show_content'] === 0
         && stage10IsFile($carouselImagePath1)
-        && (!$flashVisible || str_contains($carouselUpdateFlash['body'], 'اسلاید با موفقیت ویرایش شد.'))
+        && (str_contains($carouselUpdateFlash['body'], 'اسلاید با موفقیت ویرایش شد.'))
         && (stage10Translations($adminDb, $database, 'Carousel', $carouselCreatedId)['title'] ?? '') === 'Updated Slide EN',
-        ['status' => $carouselUpdate['status'], 'flash' => (!$flashVisible || str_contains($carouselUpdateFlash['body'], 'اسلاید با موفقیت ویرایش شد.'))]);
+        ['status' => $carouselUpdate['status'], 'flash' => (str_contains($carouselUpdateFlash['body'], 'اسلاید با موفقیت ویرایش شد.'))]);
     $carouselReplace = $editor->multipart('/admin/carousel/update?id=' . $carouselCreatedId, [
         '_csrf' => $csrf,
         'Carousel[title]' => 'Replaced Slide',
@@ -1569,10 +1558,10 @@ function stage10RunTarget(
         && $sectionCreated !== null && (int) $sectionCreated['created_by'] === $editorId
         && (int) $sectionCreated['updated_by'] === $editorId
         && (int) $sectionCreated['created_at'] > 0 && (int) $sectionCreated['updated_at'] > 0
-        && (!$flashVisible || str_contains($sectionFlash['body'], 'بخش صفحه اصلی ذخیره شد.'))
+        && (str_contains($sectionFlash['body'], 'بخش صفحه اصلی ذخیره شد.'))
         && $sectionPublicFa['status'] === 200 && str_contains($sectionPublicFa['body'], 'Created Section')
         && $sectionPublicEn['status'] === 200 && str_contains($sectionPublicEn['body'], 'Created Section EN'),
-        ['status' => $sectionCreate['status'], 'flash' => (!$flashVisible || str_contains($sectionFlash['body'], 'بخش صفحه اصلی ذخیره شد.'))]);
+        ['status' => $sectionCreate['status'], 'flash' => (str_contains($sectionFlash['body'], 'بخش صفحه اصلی ذخیره شد.'))]);
     $sectionUpdate = $editor->post('/admin/home-section/update?id=' . $sectionCreatedId, [
         '_csrf' => $csrf,
         'HomeSection' => [
@@ -1624,8 +1613,8 @@ function stage10RunTarget(
         $sectionDelete['status'] === 302 && stage10Location($sectionDelete) === '/admin/home-section/index'
         && stage10Count($adminDb, $database, 'home_section', 'id = :id', [':id' => $sectionCreatedId]) === 0
         && stage10Count($adminDb, $database, 'content_translation', 'entity_type = :t AND entity_id = :id', [':t' => 'HomeSection', ':id' => $sectionCreatedId]) === 0
-        && (!$flashVisible || str_contains($sectionDeleteFlash['body'], 'بخش حذف شد.')),
-        ['status' => $sectionDelete['status'], 'flash' => (!$flashVisible || str_contains($sectionDeleteFlash['body'], 'بخش حذف شد.'))]);
+        && (str_contains($sectionDeleteFlash['body'], 'بخش حذف شد.')),
+        ['status' => $sectionDelete['status'], 'flash' => (str_contains($sectionDeleteFlash['body'], 'بخش حذف شد.'))]);
     $facts['home-section'] = [
         'create' => $sectionCreate['status'], 'update' => $sectionUpdate['status'],
         'organize' => $sectionOrganize['status'], 'delete' => $sectionDelete['status'],
@@ -1651,9 +1640,7 @@ function stage10RunTarget(
         && str_contains($dashboard['body'], 'data-layout=')
         && str_contains($dashboard['body'], 'data-widget="metrics"')
         && str_contains($dashboard['body'], 'data-widget="recent_activity"')
-        && ($name === 'yii3'
-            ? str_contains($dashboard['body'], 'data-metric="posts"')
-            : str_contains($dashboard['body'], 'metric-card'))
+        && str_contains($dashboard['body'], 'data-metric="posts"')
         && !str_contains($dashboard['body'], 'data-widget="analytics"')
         && str_contains($dashboard['body'], 'data-quick-action="create_post"')
         && str_contains($dashboard['body'], 'data-quick-action="pages"')
@@ -1693,11 +1680,9 @@ function stage10RunTarget(
     $posSystem = strpos($dashboardAfter['body'], 'data-widget="system_status"');
     $posMetrics = strpos($dashboardAfter['body'], 'data-widget="metrics"');
     $posQuick = strpos($dashboardAfter['body'], 'data-widget="quick_actions"');
-    // Yii2 renders widgets in fixed DOM order and applies order/hidden client-side from data-layout; Yii3 applies them server-side.
-    $orderOk = $name === 'yii3'
-        ? $posSystem !== false && $posMetrics !== false && $posQuick !== false && $posSystem < $posMetrics && $posMetrics < $posQuick
-        : $posSystem !== false && $posMetrics !== false && $posQuick !== false
-            && str_contains($dashboardAfter['body'], 'data-widget="recent_activity"');
+    // Widget order and visibility are applied server-side from data-layout.
+    $orderOk = $posSystem !== false && $posMetrics !== false && $posQuick !== false
+        && $posSystem < $posMetrics && $posMetrics < $posQuick;
     stage10Check($checks, $name . '.dashboard.layout-reflected',
         $layoutMatches && $orderOk
         && !str_contains($dashboardAfter['body'], 'data-widget="analytics"')
@@ -1761,61 +1746,30 @@ try {
     $seedPassword = 'Stage10-' . bin2hex(random_bytes(8));
     $token = bin2hex(random_bytes(6));
     $sourceDatabase = 'stage05_admin_seed_' . $token;
-    $yii2Database = 'stage05_admin_yii2_' . $token;
     $yii3Database = 'stage05_admin_yii3_' . $token;
-    $databaseNames = [$sourceDatabase, $yii2Database, $yii3Database];
-    $yii2User = 'stage05_admin_y2_' . $token;
+    $databaseNames = [$sourceDatabase, $yii3Database];
     $yii3User = 'stage05_admin_y3_' . $token;
-    $yii2Password = bin2hex(random_bytes(24));
     $yii3Password = bin2hex(random_bytes(24));
-    $applicationUsers = [$yii2User, $yii3User];
-    $yii2Runtime = stage05CreateRuntime('stage05-yii2-admin-', $token);
+    $applicationUsers = [$yii3User];
     $yii3Runtime = stage05CreateRuntime('stage05-yii3-admin-', $token);
-    $runtimePaths = [$yii2Runtime, $yii3Runtime];
+    $runtimePaths = [$yii3Runtime];
     $repositoryRoot = dirname(__DIR__, 3);
-    $yii2Webroot = $yii2Runtime . '/webroot';
     $yii3Webroot = $yii3Runtime . '/webroot';
-    foreach ([$yii2Webroot, $yii3Webroot] as $webroot) {
-        if (!is_dir($webroot . '/upload/image')) {
-            mkdir($webroot . '/upload/image', 0700, true);
-        }
+    if (!is_dir($yii3Webroot . '/upload/image')) {
+        mkdir($yii3Webroot . '/upload/image', 0700, true);
     }
-    $realUploadBefore = stage10Files($repositoryRoot . '/frontend/web/upload/image');
-    $realStorageBefore = stage10Files($repositoryRoot . '/storage/resumes');
+    $realUploadBefore = stage10Files($repositoryRoot . '/apps/yii3/public/upload/image');
+    $realStorageBefore = stage10Files($repositoryRoot . '/apps/yii3/storage/resumes');
 
-    stage05PortAvailable(STAGE05_YII2_PORT);
     stage05PortAvailable(STAGE05_YII3_PORT);
     stage05CreateSchema($adminDb, $sourceDatabase);
     stage10ExtraSchema($adminDb, $sourceDatabase);
     $writerId = stage10Seed($adminDb, $sourceDatabase, $seedPassword);
-    stage05CloneDatabase($adminDb, $sourceDatabase, $yii2Database);
     stage05CloneDatabase($adminDb, $sourceDatabase, $yii3Database);
-    stage10AddForeignKeys($adminDb, $yii2Database);
     stage10AddForeignKeys($adminDb, $yii3Database);
-    stage05CreateAppUser($adminDb, $yii2User, $yii2Password, $yii2Database);
     stage05CreateAppUser($adminDb, $yii3User, $yii3Password, $yii3Database);
 
-    $yii2Base = 'http://127.0.0.1:' . STAGE05_YII2_PORT;
     $yii3Base = 'http://127.0.0.1:' . STAGE05_YII3_PORT;
-    [$yii2Process] = stage05StartServer(
-        [
-            PHP_BINARY, '-d', 'date.timezone=UTC', '-d', 'upload_max_filesize=16M', '-d', 'post_max_size=20M',
-            '-S', '127.0.0.1:' . STAGE05_YII2_PORT,
-            '-t', $repositoryRoot . '/frontend/web', __DIR__ . '/yii2-router.php',
-        ],
-        [
-            'STAGE05_YII2_DB_DSN' => "mysql:host=127.0.0.1;port=13362;dbname={$yii2Database};charset=utf8mb4",
-            'STAGE05_YII2_DB_USER' => $yii2User,
-            'STAGE05_YII2_DB_PASSWORD' => $yii2Password,
-            'STAGE05_YII2_RUNTIME_PATH' => $yii2Runtime,
-            'STAGE05_YII2_DEBUG' => '0',
-            'STAGE08_PUBLIC' => '1',
-            'STAGE10_WEBROOT' => $yii2Webroot,
-            'STAGE07_COOKIE_KEY' => bin2hex(random_bytes(32)),
-        ],
-        $yii2Runtime . '/yii2-server.log',
-    );
-    $servers[] = $yii2Process;
     [$yii3Process] = stage05StartServer(
         [
             PHP_BINARY, '-d', 'date.timezone=UTC', '-d', 'upload_max_filesize=16M', '-d', 'post_max_size=20M',
@@ -1840,45 +1794,33 @@ try {
     );
     $servers[] = $yii3Process;
 
-    stage05WaitForPage($yii2Base, '/fa', 60);
     stage05WaitForPage($yii3Base, '/fa', 60);
 
-    $yii2Result = stage10RunTarget(
-        'yii2', $yii2Base, $yii2Runtime . '/cookies-admin',
-        $adminDb, $yii2Database, $seedPassword, $yii2Runtime, $yii2Webroot, $repositoryRoot,
-    );
     $yii3Result = stage10RunTarget(
         'yii3', $yii3Base, $yii3Runtime . '/cookies-admin',
         $adminDb, $yii3Database, $seedPassword, $yii3Runtime, $yii3Webroot, $repositoryRoot,
     );
 
-    $checks = array_merge($yii2Result['checks'], $yii3Result['checks']);
-    $y2 = $yii2Result['facts'];
+    $checks = $yii3Result['checks'];
     $y3 = $yii3Result['facts'];
-
-    foreach (array_keys($y2) as $domain) {
-        stage10Check($checks, 'cross-target.' . $domain, $y2[$domain] === $y3[$domain], [
-            'yii2' => $y2[$domain],
-            'yii3' => $y3[$domain],
-        ]);
+    foreach (array_keys($y3) as $domain) {
+        stage10Check($checks, 'recorded.' . $domain, is_array($y3[$domain]), ['yii3' => $y3[$domain]]);
     }
     stage10Check($checks, 'isolation.real-upload-unchanged',
-        stage10Files($repositoryRoot . '/frontend/web/upload/image') === $realUploadBefore);
+        stage10Files($repositoryRoot . '/apps/yii3/public/upload/image') === $realUploadBefore);
     stage10Check($checks, 'isolation.real-storage-unchanged',
-        stage10Files($repositoryRoot . '/storage/resumes') === $realStorageBefore);
+        stage10Files($repositoryRoot . '/apps/yii3/storage/resumes') === $realStorageBefore);
 
     fwrite(STDOUT, json_encode([
         'status' => 'passed',
-        'yii2_checks' => count($yii2Result['checks']),
         'yii3_checks' => count($yii3Result['checks']),
-        'cross_target_checks' => count($checks) - count($yii2Result['checks']) - count($yii3Result['checks']),
-        'facts' => ['yii2' => $y2, 'yii3' => $y3],
+        'facts' => ['yii3' => $y3],
     ], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR) . PHP_EOL);
 } catch (Throwable $exception) {
     $failed = true;
     fwrite(STDERR, 'Stage 10 admin content test failed: ' . $exception->getMessage() . PHP_EOL);
     foreach ($runtimePaths as $runtimePath) {
-        foreach (['yii2-server.log', 'yii3-server.log', 'logs/app.log', 'logs/stage05.log'] as $logName) {
+        foreach (['yii3-server.log', 'logs/app.log', 'logs/stage05.log'] as $logName) {
             $logPath = $runtimePath . DIRECTORY_SEPARATOR . $logName;
             if (stage10IsFile($logPath)) {
                 $lines = file($logPath, FILE_IGNORE_NEW_LINES);

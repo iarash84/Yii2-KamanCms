@@ -85,11 +85,13 @@ final class PageRepository
 
         $page['translations'] = [];
         $page['languageTranslations'] = [];
-        foreach ($this->db->createCommand(
-            'SELECT language, attribute, value FROM content_translation
+        foreach (
+            $this->db->createCommand(
+                'SELECT language, attribute, value FROM content_translation
              WHERE entity_type = :type AND entity_id = :id AND language IN (:fa, :en)',
-            [':type' => 'Page', ':id' => $id, ':fa' => 'fa', ':en' => 'en'],
-        )->queryAll() as $row) {
+                [':type' => 'Page', ':id' => $id, ':fa' => 'fa', ':en' => 'en'],
+            )->queryAll() as $row
+        ) {
             $language = (string) $row['language'];
             $attribute = (string) $row['attribute'];
             $value = (string) $row['value'];
@@ -213,10 +215,12 @@ final class PageRepository
 
     private function validateDomainFields(int $id, PageEditForm $form): void
     {
-        foreach ([
+        foreach (
+            [
             [trim($form->slug), 'slug'],
             [trim($form->enSlug), 'translated slug'],
-        ] as [$slug, $label]) {
+            ] as [$slug, $label]
+        ) {
             if ($label === 'translated slug' && $slug === '') {
                 continue;
             }

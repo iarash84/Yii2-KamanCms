@@ -64,13 +64,13 @@ jobs:
       - name: Setup PHP
         uses: shivammathur/setup-php@2.35.3
         with:
-          php-version: "8.2"
-          extensions: mbstring, intl, pdo_mysql, fileinfo, gd, zip
+          php-version: "8.3"
+          extensions: mbstring, intl, pdo_mysql, fileinfo, openssl
           coverage: none
           tools: composer:v2
 
       - name: Install production dependencies
-        run: composer install --no-dev --no-interaction --no-progress --prefer-dist --optimize-autoloader
+        run: composer install --working-dir=apps/yii3 --no-dev --no-interaction --no-progress --prefer-dist --optimize-autoloader
 
       - name: Build release archives
         env:
@@ -83,10 +83,16 @@ jobs:
             --exclude '.git/' \
             --exclude '.github/' \
             --exclude '.env' \
+            --exclude '.env.*' \
             --exclude '.install.lock' \
             --exclude 'dist/' \
             --exclude 'node_modules/' \
-            --exclude 'tests/'
+            --exclude 'apps/yii3/tests/' \
+            --exclude 'apps/yii3/runtime/' \
+            --exclude 'apps/yii3/storage/' \
+            --exclude 'apps/yii3/.env' \
+            --exclude 'apps/yii3/.env.*' \
+            --include 'apps/yii3/.env.example'
           printf '%s\n' "${RELEASE_VERSION}" > "dist/${package}/VERSION"
           (cd dist && zip -q -r "${package}.zip" "${package}")
           tar -C dist -czf "dist/${package}.tar.gz" "${package}"

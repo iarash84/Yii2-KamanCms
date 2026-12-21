@@ -44,8 +44,10 @@ final class ResumeAction
         }
         $root = realpath($this->resumePath);
         $path = $root === false ? false : realpath($root . DIRECTORY_SEPARATOR . $name);
-        if ($path === false || !is_file($path) || !is_readable($path)
-            || dirname($path) !== $root || is_link($root . DIRECTORY_SEPARATOR . $name)) {
+        if (
+            $path === false || !is_file($path) || !is_readable($path)
+            || dirname($path) !== $root || is_link($root . DIRECTORY_SEPARATOR . $name)
+        ) {
             return $this->text(404, 'Not Found');
         }
         return $this->responses->createResponse()

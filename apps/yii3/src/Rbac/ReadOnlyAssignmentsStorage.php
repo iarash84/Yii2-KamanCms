@@ -17,10 +17,28 @@ final class ReadOnlyAssignmentsStorage extends SimpleAssignmentsStorage
         }
     }
 
-    public function add(Assignment $assignment): void { throw new LogicException('Stage 05 RBAC is read-only.'); }
-    public function renameItem(string $oldName, string $newName): void { throw new LogicException('Stage 05 RBAC is read-only.'); }
-    public function remove(string $itemName, string $userId): void { throw new LogicException('Stage 05 RBAC is read-only.'); }
-    public function removeByUserId(string $userId): void { throw new LogicException('Stage 05 RBAC is read-only.'); }
-    public function removeByItemName(string $itemName): void { throw new LogicException('Stage 05 RBAC is read-only.'); }
-    public function clear(): void { throw new LogicException('Stage 05 RBAC is read-only.'); }
+    public function add(Assignment $assignment): void
+    {
+        throw new LogicException('Stage 05 RBAC is read-only.');
+    }
+    public function renameItem(string $oldName, string $newName): void
+    {
+        throw new LogicException('Stage 05 RBAC is read-only.');
+    }
+    public function remove(string $itemName, string $userId): void
+    {
+        throw new LogicException('Stage 05 RBAC is read-only.');
+    }
+    public function removeByUserId(string $userId): void
+    {
+        throw new LogicException('Stage 05 RBAC is read-only.');
+    }
+    public function removeByItemName(string $itemName): void
+    {
+        throw new LogicException('Stage 05 RBAC is read-only.');
+    }
+    public function clear(): void
+    {
+        throw new LogicException('Stage 05 RBAC is read-only.');
+    }
 }

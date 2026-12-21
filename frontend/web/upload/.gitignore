@@ -1,9 +1,0 @@
-*
-!.gitignore
-!.htaccess
-!image/
-!resume/
-image/*
-!image/.gitignore
-resume/*
-!resume/.gitignore

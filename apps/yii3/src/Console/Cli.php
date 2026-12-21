@@ -136,8 +136,12 @@ final class Cli
         );
         return $worker->run(
             $once,
-            static function (string $message): void { fwrite(STDOUT, $message); },
-            static function (string $message): void { fwrite(STDERR, $message); },
+            static function (string $message): void {
+                fwrite(STDOUT, $message);
+            },
+            static function (string $message): void {
+                fwrite(STDERR, $message);
+            },
         );
     }
 

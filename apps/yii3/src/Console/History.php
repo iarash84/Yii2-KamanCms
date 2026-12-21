@@ -61,7 +61,8 @@ SQL);
     public static function up_m260822_000001_create_application_schema(PDO $db): void
     {
         $o = self::OPTIONS;
-        self::run($db,
+        self::run(
+            $db,
             "CREATE TABLE `auth_rule` (`name` varchar(64) NOT NULL, `data` blob, `created_at` int DEFAULT NULL, `updated_at` int DEFAULT NULL, PRIMARY KEY (`name`)) $o",
             "CREATE TABLE `auth_item` (`name` varchar(64) NOT NULL, `type` int NOT NULL, `description` text, `rule_name` varchar(64) DEFAULT NULL, `data` blob, `created_at` int DEFAULT NULL, `updated_at` int DEFAULT NULL, PRIMARY KEY (`name`), KEY `idx-auth-item-type` (`type`), KEY `idx-auth-item-rule-name` (`rule_name`), CONSTRAINT `fk-auth-item-rule` FOREIGN KEY (`rule_name`) REFERENCES `auth_rule` (`name`) ON DELETE SET NULL ON UPDATE CASCADE) $o",
             "CREATE TABLE `auth_item_child` (`parent` varchar(64) NOT NULL, `child` varchar(64) NOT NULL, PRIMARY KEY (`parent`,`child`), KEY `idx-auth-item-child-child` (`child`), CONSTRAINT `fk-auth-child-parent` FOREIGN KEY (`parent`) REFERENCES `auth_item` (`name`) ON DELETE CASCADE ON UPDATE CASCADE, CONSTRAINT `fk-auth-child-child` FOREIGN KEY (`child`) REFERENCES `auth_item` (`name`) ON DELETE CASCADE ON UPDATE CASCADE) $o",
@@ -84,13 +85,15 @@ SQL);
     public static function up_m260823_000001_create_security_rbac(PDO $db): void
     {
         self::run($db, "UPDATE auth_item SET type = 1 WHERE name = 'superAdmin'");
-        foreach ([
+        foreach (
+            [
             'accessAdmin' => 'ورود به پنل مدیریت',
             'manageContent' => 'مدیریت محتوای سایت',
             'manageSettings' => 'مدیریت تنظیمات سایت',
             'viewSubmissions' => 'مشاهده و مدیریت درخواست‌های کاربران',
             'manageUsers' => 'مدیریت کاربران و نقش‌ها',
-        ] as $name => $description) {
+            ] as $name => $description
+        ) {
             MigrationSupport::addAuthItem($db, $name, 2, $description);
         }
         foreach (['editor', 'admin', 'superAdmin'] as $name) {
@@ -137,7 +140,8 @@ SQL);
     public static function up_m260824_000004_create_pages_media_and_seo(PDO $db): void
     {
         $o = self::OPTIONS;
-        self::run($db,
+        self::run(
+            $db,
             "CREATE TABLE `media` (`id` int unsigned NOT NULL AUTO_INCREMENT, `path` varchar(255) NOT NULL, `original_name` varchar(255) NOT NULL, `mime_type` varchar(100) NOT NULL, `extension` varchar(16) NOT NULL, `size` bigint unsigned NOT NULL, `alt_text` varchar(255) DEFAULT NULL, `created_by` int unsigned DEFAULT NULL, `created_at` int NOT NULL, `updated_at` int NOT NULL, PRIMARY KEY (`id`), UNIQUE KEY `path` (`path`), KEY `idx-media-mime-created` (`mime_type`,`created_at`), KEY `fk-media-user` (`created_by`), CONSTRAINT `fk-media-user` FOREIGN KEY (`created_by`) REFERENCES `user` (`id`) ON DELETE SET NULL ON UPDATE CASCADE) $o",
             "CREATE TABLE `page` (`id` int unsigned NOT NULL AUTO_INCREMENT, `title` varchar(255) NOT NULL, `slug` varchar(180) NOT NULL, `summary` text, `content` text, `status` varchar(20) NOT NULL DEFAULT 'draft', `publish_at` int DEFAULT NULL, `unpublish_at` int DEFAULT NULL, `featured_media_id` int unsigned DEFAULT NULL, `seo_title` varchar(255) DEFAULT NULL, `seo_description` varchar(320) DEFAULT NULL, `seo_keywords` varchar(500) DEFAULT NULL, `canonical_url` varchar(500) DEFAULT NULL, `robots` varchar(50) NOT NULL DEFAULT 'index,follow', `created_by` int unsigned DEFAULT NULL, `updated_by` int unsigned DEFAULT NULL, `created_at` int NOT NULL, `updated_at` int NOT NULL, PRIMARY KEY (`id`), UNIQUE KEY `slug` (`slug`), KEY `idx-page-publication` (`status`,`publish_at`,`unpublish_at`), KEY `idx-page-featured-media` (`featured_media_id`), CONSTRAINT `fk-page-media` FOREIGN KEY (`featured_media_id`) REFERENCES `media` (`id`) ON DELETE SET NULL ON UPDATE CASCADE, CONSTRAINT `fk-page-created-user` FOREIGN KEY (`created_by`) REFERENCES `user` (`id`) ON DELETE SET NULL ON UPDATE CASCADE, CONSTRAINT `fk-page-updated-user` FOREIGN KEY (`updated_by`) REFERENCES `user` (`id`) ON DELETE SET NULL ON UPDATE CASCADE) $o",
         );
@@ -150,7 +154,8 @@ SQL);
     public static function up_m260824_000005_create_operations_and_notifications(PDO $db): void
     {
         $o = self::OPTIONS;
-        self::run($db,
+        self::run(
+            $db,
             "CREATE TABLE `system_setting` (`key` varchar(100) NOT NULL, `value` text, `is_secret` tinyint(1) NOT NULL DEFAULT 0, `updated_by` int unsigned DEFAULT NULL, `created_at` int NOT NULL, `updated_at` int NOT NULL, PRIMARY KEY (`key`), KEY `fk-system-setting-user` (`updated_by`), CONSTRAINT `fk-system-setting-user` FOREIGN KEY (`updated_by`) REFERENCES `user` (`id`) ON DELETE SET NULL ON UPDATE CASCADE) $o",
             "CREATE TABLE `admin_audit` (`id` bigint unsigned NOT NULL AUTO_INCREMENT, `user_id` int unsigned DEFAULT NULL, `route` varchar(180) NOT NULL, `action` varchar(80) NOT NULL, `method` varchar(10) NOT NULL, `details` text, `ip` varchar(45) DEFAULT NULL, `user_agent` varchar(500) DEFAULT NULL, `created_at` int NOT NULL, PRIMARY KEY (`id`), KEY `idx-admin-audit-user-created` (`user_id`,`created_at`), KEY `idx-admin-audit-route-created` (`route`,`created_at`), CONSTRAINT `fk-admin-audit-user` FOREIGN KEY (`user_id`) REFERENCES `user` (`id`) ON DELETE SET NULL ON UPDATE CASCADE) $o",
             'ALTER TABLE `tbl_faqs` ADD COLUMN `status` tinyint(1) NOT NULL DEFAULT 1, ADD COLUMN `sort_order` int NOT NULL DEFAULT 0',
@@ -168,7 +173,8 @@ SQL);
     public static function up_m260824_000006_create_blog_tags(PDO $db): void
     {
         $o = self::OPTIONS;
-        self::run($db,
+        self::run(
+            $db,
             "CREATE TABLE `blog_tag` (`id` int unsigned NOT NULL AUTO_INCREMENT, `name` varchar(80) NOT NULL, `slug` varchar(80) NOT NULL, PRIMARY KEY (`id`), UNIQUE KEY `slug` (`slug`)) $o",
             "CREATE TABLE `blog_post_tag` (`post_id` int unsigned NOT NULL, `tag_id` int unsigned NOT NULL, PRIMARY KEY (`post_id`,`tag_id`), KEY `idx-blog-post-tag-tag` (`tag_id`), CONSTRAINT `fk-blog-post-tag-post` FOREIGN KEY (`post_id`) REFERENCES `tbl_blog_post` (`id`) ON DELETE CASCADE ON UPDATE CASCADE, CONSTRAINT `fk-blog-post-tag-tag` FOREIGN KEY (`tag_id`) REFERENCES `blog_tag` (`id`) ON DELETE CASCADE ON UPDATE CASCADE) $o",
         );
@@ -177,7 +183,8 @@ SQL);
     public static function up_m260824_000007_create_visitor_analytics(PDO $db): void
     {
         $o = self::OPTIONS;
-        self::run($db,
+        self::run(
+            $db,
             "CREATE TABLE `visitor_daily` (`visit_date` date NOT NULL, `page_views` bigint unsigned NOT NULL DEFAULT 0, `visitors` bigint unsigned NOT NULL DEFAULT 0, PRIMARY KEY (`visit_date`), KEY `idx-visitor-daily-views` (`visit_date`,`page_views`)) $o",
             "CREATE TABLE `visitor_country_daily` (`visit_date` date NOT NULL, `country_code` varchar(2) NOT NULL, `page_views` bigint unsigned NOT NULL DEFAULT 0, `visitors` bigint unsigned NOT NULL DEFAULT 0, PRIMARY KEY (`visit_date`,`country_code`), KEY `idx-visitor-country-views` (`visit_date`,`page_views`)) $o",
             "CREATE TABLE `visitor_page_daily` (`visit_date` date NOT NULL, `path` varchar(500) NOT NULL, `page_views` bigint unsigned NOT NULL DEFAULT 0, `visitors` bigint unsigned NOT NULL DEFAULT 0, PRIMARY KEY (`visit_date`,`path`), KEY `idx-visitor-page-views` (`visit_date`,`page_views`)) $o",
@@ -226,7 +233,8 @@ SQL);
     public static function up_m260825_000002_create_home_sections_and_dashboard_preferences(PDO $db): void
     {
         $o = self::OPTIONS;
-        self::run($db,
+        self::run(
+            $db,
             "CREATE TABLE `home_section` (`id` int unsigned NOT NULL AUTO_INCREMENT, `type` varchar(32) NOT NULL DEFAULT 'content', `title` varchar(255) NOT NULL, `subtitle` varchar(500) DEFAULT NULL, `content` text, `sort_order` int NOT NULL DEFAULT 0, `status` tinyint(1) NOT NULL DEFAULT 1, `created_by` int unsigned DEFAULT NULL, `updated_by` int unsigned DEFAULT NULL, `created_at` int NOT NULL, `updated_at` int NOT NULL, PRIMARY KEY (`id`), KEY `idx-home-section-status-order` (`status`,`sort_order`), CONSTRAINT `fk-home-section-created-by` FOREIGN KEY (`created_by`) REFERENCES `user` (`id`) ON DELETE SET NULL ON UPDATE CASCADE, CONSTRAINT `fk-home-section-updated-by` FOREIGN KEY (`updated_by`) REFERENCES `user` (`id`) ON DELETE SET NULL ON UPDATE CASCADE) $o",
             "CREATE TABLE `dashboard_preference` (`user_id` int unsigned NOT NULL, `layout_json` text NOT NULL, `updated_at` int NOT NULL, PRIMARY KEY (`user_id`), CONSTRAINT `fk-dashboard-preference-user` FOREIGN KEY (`user_id`) REFERENCES `user` (`id`) ON DELETE CASCADE ON UPDATE CASCADE) $o",
         );
@@ -244,7 +252,8 @@ SQL);
 
     public static function up_m260831_000002_add_carousel_content_controls(PDO $db): void
     {
-        self::run($db,
+        self::run(
+            $db,
             "ALTER TABLE `carousel` ADD COLUMN `show_content` tinyint(1) NOT NULL DEFAULT 0 AFTER `text`, ADD COLUMN `eyebrow` varchar(128) NOT NULL DEFAULT '' AFTER `show_content`, ADD COLUMN `primary_button_label` varchar(128) NOT NULL DEFAULT '' AFTER `link`, ADD COLUMN `secondary_link` varchar(255) NOT NULL DEFAULT '' AFTER `primary_button_label`, ADD COLUMN `secondary_button_label` varchar(128) NOT NULL DEFAULT '' AFTER `secondary_link`",
         );
         $firstId = $db->query('SELECT id FROM carousel WHERE status = 1 ORDER BY sort_order, id LIMIT 1')->fetchColumn();
@@ -264,7 +273,8 @@ SQL);
             $delete = $db->prepare('DELETE FROM site_setting WHERE type = :type AND id <> :id');
             $delete->execute([':type' => $type, ':id' => $keepId]);
         }
-        self::run($db,
+        self::run(
+            $db,
             'ALTER TABLE `site_setting` DROP INDEX `idx-setting-type`',
             'ALTER TABLE `site_setting` ADD UNIQUE KEY `uq-site-setting-type` (`type`)',
         );
@@ -272,7 +282,8 @@ SQL);
 
     public static function up_m260908_000001_add_user_profile_fields(PDO $db): void
     {
-        self::run($db,
+        self::run(
+            $db,
             "ALTER TABLE `user` ADD COLUMN `full_name` varchar(160) DEFAULT NULL AFTER `username`, ADD COLUMN `avatar` varchar(255) DEFAULT NULL AFTER `email`, ADD COLUMN `job_title` varchar(120) DEFAULT NULL AFTER `avatar`, ADD COLUMN `phone` varchar(32) DEFAULT NULL AFTER `job_title`, ADD COLUMN `location` varchar(160) DEFAULT NULL AFTER `phone`, ADD COLUMN `website` varchar(255) DEFAULT NULL AFTER `location`, ADD COLUMN `bio` text AFTER `website`",
         );
     }
@@ -289,7 +300,8 @@ SQL);
 
     public static function up_m260912_000001_add_media_folders(PDO $db): void
     {
-        self::run($db,
+        self::run(
+            $db,
             "ALTER TABLE `media` ADD COLUMN `folder` varchar(120) NOT NULL DEFAULT ''",
             'CREATE INDEX `idx-media-folder-created` ON `media` (`folder`,`created_at`)',
         );
@@ -297,7 +309,8 @@ SQL);
 
     public static function up_m260912_000002_optimize_public_content_indexes(PDO $db): void
     {
-        self::run($db,
+        self::run(
+            $db,
             'CREATE INDEX `idx-portfolio-created-id` ON `portfolio_item` (`created_at`,`id`)',
             'CREATE INDEX `idx-blog-post-created-id` ON `blog_post` (`created_at`,`id`)',
             'CREATE INDEX `idx-blog-post-category-created-id` ON `blog_post` (`category_id`,`created_at`,`id`)',

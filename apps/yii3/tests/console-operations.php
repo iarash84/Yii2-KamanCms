@@ -163,6 +163,22 @@ function stage12Db(PDO $admin, string $database): PDO
     return $db;
 }
 
+function stage12LegacyMigrate(PDO $admin, string $database): void
+{
+    $db = stage12Db($admin, $database);
+    $db->exec("CREATE TABLE IF NOT EXISTS `migration` (`version` varchar(180) NOT NULL, `apply_time` int DEFAULT NULL, PRIMARY KEY (`version`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    $insert = $db->prepare('INSERT INTO migration (version, apply_time) VALUES (:version, :time)');
+    $insert->execute([':version' => 'm000000_000000_base', ':time' => time()]);
+    $files = glob(dirname(__DIR__) . '/src/Console/Migrations/m*.php') ?: [];
+    sort($files);
+    foreach ($files as $file) {
+        $version = basename($file, '.php');
+        $migration = require $file;
+        $migration['up']($db);
+        $insert->execute([':version' => $version, ':time' => time()]);
+    }
+}
+
 function stage12Insert(PDO $db, string $table, array $row): int
 {
     $columns = array_keys($row);
@@ -232,19 +248,12 @@ try {
         $admin->exec("GRANT ALL PRIVILEGES ON `$database`.* TO " . $admin->quote($username) . "@'127.0.0.1'");
     }
 
-    // Historical Yii2 migrations on two isolated databases: a reference and an existing install to upgrade.
-    foreach ([[$yii2RefDb, $userRef, $passwordRef, 'ref'], [$upgradeDb, $userUp, $passwordUp, 'upgrade']] as [$database, $user, $password, $label]) {
-        $runtime = $tempRoot . '/yii2-' . $label . '-runtime';
-        mkdir($runtime, 0700, true);
-        $result = stage12Run([__DIR__ . '/stage06-yii2.php'], stage12Env([
-            'STAGE06_ISOLATED_TARGET' => '1', 'STAGE06_DB_HOST' => '127.0.0.1', 'STAGE06_DB_PORT' => '13362',
-            'STAGE06_DB_NAME' => $database, 'STAGE06_DB_USER' => $user, 'STAGE06_DB_PASSWORD' => $password,
-            'STAGE06_RUNTIME' => $runtime,
-        ]));
-        stage12Check($result['code'] === 0, 'Yii2 historical migrations on ' . $label . ' database (exit=' . $result['code'] . ') ' . trim($result['err']));
+    // Historical 22-migration legacy installs on two isolated databases: a reference and an existing install to upgrade.
+    foreach ([$yii2RefDb, $upgradeDb] as $database) {
+        stage12LegacyMigrate($admin, $database);
     }
     $referenceSchema = stage12Schema($admin, $yii2RefDb);
-    stage12Check(count($referenceSchema) === 30 && isset($referenceSchema['migration']), 'Yii2 reference schema has 30 tables including migration');
+    stage12Check(count($referenceSchema) === 30 && isset($referenceSchema['migration']), 'legacy reference schema has 30 tables including migration');
 
     // 1. Fresh native CLI installation.
     $freshEnvPath = $tempRoot . '/fresh.env';
@@ -273,10 +282,10 @@ try {
     stage12Check(is_array($freshLock) && ($freshLock['language'] ?? '') === 'fa' && !empty($freshLock['installed_at']), 'CLI lock contains installation metadata');
     $freshDbPdo = stage12Db($admin, $freshDb);
     $freshSchema = stage12Schema($admin, $freshDb);
-    stage12Check($freshSchema === $referenceSchema, 'native fresh schema is byte-identical (normalized) to Yii2 historical migrations');
+    stage12Check($freshSchema === $referenceSchema, 'native fresh schema is byte-identical (normalized) to legacy 22-migration install');
     $freshHistory = $freshDbPdo->query('SELECT version FROM migration ORDER BY version')->fetchAll(PDO::FETCH_COLUMN);
     $referenceHistory = stage12Db($admin, $yii2RefDb)->query('SELECT version FROM migration ORDER BY version')->fetchAll(PDO::FETCH_COLUMN);
-    stage12Check($freshHistory === $referenceHistory && count($freshHistory) === 23, 'native migration history exactly matches Yii2 (base + 22 versions)');
+    stage12Check($freshHistory === $referenceHistory && count($freshHistory) === 23, 'native migration history matches legacy install (base + 22 versions)');
     $freshAdmin = $freshDbPdo->query("SELECT * FROM user WHERE username = 'installadmin'")->fetch();
     stage12Check(is_array($freshAdmin) && password_verify($adminPassword, (string) $freshAdmin['password_hash']), 'CLI install creates administrator with verified password');
     $freshRole = $freshDbPdo->query("SELECT COUNT(*) FROM auth_assignment WHERE item_name = 'superAdmin' AND user_id = " . (int) $freshAdmin['id'])->fetchColumn();

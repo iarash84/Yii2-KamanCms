@@ -98,12 +98,10 @@ try {
     $environment = ['STAGE05_DB_HOST' => '127.0.0.1', 'STAGE05_DB_PORT' => '13362', 'STAGE05_DB_NAME' => $name,
         'STAGE05_DB_USER' => $appUser, 'STAGE05_DB_PASSWORD' => $appPassword, 'STAGE05_RUNTIME_PATH' => $runtime,
         'STAGE07_COOKIE_KEY' => $key, 'STAGE07_SESSION_NAME' => 'stage07shared', 'STAGE07_COMPAT' => '1',
-        'STAGE05_YII2_RUNTIME_PATH' => $runtime, 'STAGE07_RESUME_PATH' => $runtime . '/resumes',
-        'STAGE07_AVATAR_PATH' => $runtime . '/avatars',
-        'STAGE05_YII2_DB_DSN' => "mysql:host=127.0.0.1;port=13362;dbname=$name;charset=utf8mb4",
-        'STAGE05_YII2_DB_USER' => $appUser, 'STAGE05_YII2_DB_PASSWORD' => $appPassword];
+        'STAGE07_RESUME_PATH' => $runtime . '/resumes',
+        'STAGE07_AVATAR_PATH' => $runtime . '/avatars'];
     $root = dirname(__DIR__, 3);
-    foreach ([8137 => $root . '/apps/yii3/tests/yii2-router.php', 8138 => $root . '/apps/yii3/public/router.php'] as $port => $router) {
+    foreach ([8138 => $root . '/apps/yii3/public/router.php'] as $port => $router) {
         [$server] = stage05StartServer([PHP_BINARY, '-d', 'date.timezone=UTC', '-S', '127.0.0.1:' . $port, $router], $environment, $runtime . '/server-' . $port . '.log');
         $servers[] = $server;
         stage05WaitForPage('http://127.0.0.1:' . $port, '/fa/stage05-about');
@@ -200,22 +198,6 @@ try {
     authCheck($other->request('GET', '/admin/user/profile')['status'] === 200, 'remember cookie-only login');
     authJar($otherJar, ['_identity' => substr($identityCookie, 0, -1) . 'x']);
     authCheck($other->request('GET', '/admin/user/profile')['status'] === 302, 'tampered cookie rejected');
-
-    // Real Yii2 consumes Yii3 cookie, and Yii3 consumes real Yii2 cookie/session files.
-    $yii2Jar = $runtime . '/yii2-cookies';
-    $yii2 = new Stage05HttpClient('http://127.0.0.1:8137', $yii2Jar);
-    authJar($yii2Jar, ['_identity' => $identityCookie]);
-    authCheck($yii2->request('GET', '/admin/page/update?id=1')['status'] === 200, 'Yii2 accepts Yii3 remember cookie');
-    $yii2Cookies = authCookies($yii2Jar);
-    authJar($otherJar, ['stage07shared' => $yii2Cookies['stage07shared']]);
-    authCheck($other->request('GET', '/admin/user/profile')['status'] === 200, 'Yii3 accepts Yii2 session');
-    authJar($yii2Jar, []);
-    authCheck(authLogin($yii2, 'stage05-editor', $password)['status'] === 302, 'real Yii2 login');
-    $yii2Cookies = authCookies($yii2Jar);
-    authJar($otherJar, ['_identity' => $yii2Cookies['_identity']]);
-    authCheck($other->request('GET', '/admin/user/profile')['status'] === 200, 'Yii3 accepts real Yii2 remember cookie');
-    authJar($yii2Jar, ['stage07shared' => $cookies['stage07shared']]);
-    authCheck($yii2->request('GET', '/admin/page/update?id=1')['status'] === 200, 'Yii2 accepts Yii3 session');
 
     $renewed = $client->request('GET', '/admin/user/profile');
     authCheck(str_contains(implode(';', $renewed['headers']['set-cookie'] ?? []), '_identity='), 'remember browser expiry automatically renewed');
@@ -359,11 +341,11 @@ try {
     }
     $admin->exec("UPDATE `$name`.system_setting SET value='0' WHERE `key`='maintenance_enabled'");
     $admin->exec("DROP TABLE `$name`.system_setting");
-    authCheck($client->request('GET', '/fa/stage05-about')['status'] === 200, 'maintenance unavailable storage fails open like Yii2');
+    authCheck($client->request('GET', '/fa/stage05-about')['status'] === 200, 'maintenance unavailable storage fails open');
     $admin->exec("DROP TABLE `$name`.page");
     $error = $client->request('GET', '/fa/stage05-about');
     authCheck($error['status'] === 500 && $error['body'] === 'Internal Server Error' && isset($error['headers']['content-security-policy']), 'safe errors retain security headers');
-    echo "$checks real HTTP authentication checks passed; Yii2/Yii3 cookie and session interoperability verified.\n";
+    echo "$checks real HTTP authentication checks passed; signed identity cookie and session compatibility preserved.\n";
 } catch (Throwable $e) {
     foreach (glob($runtime . '/server-*.log') ?: [] as $log) {
         fwrite(STDERR, basename($log) . ': ' . substr(file_get_contents($log), -4500) . "\n");

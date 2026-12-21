@@ -36,8 +36,10 @@ final class AvatarStorage
         $bytes = $stream->read(2 * 1024 * 1024 + 1);
         $stream->rewind();
         $image = @getimagesizefromstring($bytes);
-        if ($bytes === '' || strlen($bytes) > 2 * 1024 * 1024 || $image === false
-            || $image['mime'] !== $types[$extension] || (new \finfo(FILEINFO_MIME_TYPE))->buffer($bytes) !== $types[$extension]) {
+        if (
+            $bytes === '' || strlen($bytes) > 2 * 1024 * 1024 || $image === false
+            || $image['mime'] !== $types[$extension] || (new \finfo(FILEINFO_MIME_TYPE))->buffer($bytes) !== $types[$extension]
+        ) {
             throw new InvalidArgumentException('Invalid profile photo.');
         }
         if (!is_dir($this->directory) && !mkdir($this->directory, 0750, true) && !is_dir($this->directory)) {

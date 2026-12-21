@@ -32,11 +32,13 @@ final class FileCache
             } catch (JsonException) {
                 return $default;
             }
-            if (!is_array($entry) || ($entry['version'] ?? null) !== 1
+            if (
+                !is_array($entry) || ($entry['version'] ?? null) !== 1
                 || !isset($entry['expires']) || !is_int($entry['expires']) && !is_float($entry['expires'])
                 || !is_finite((float) $entry['expires']) || $entry['expires'] < 0
                 || !array_key_exists('value', $entry)
-                || ($entry['expires'] !== 0 && $entry['expires'] <= microtime(true))) {
+                || ($entry['expires'] !== 0 && $entry['expires'] <= microtime(true))
+            ) {
                 return $default;
             }
             return $entry['value'];

@@ -215,9 +215,9 @@ function stage09LastRow(PDO $db, string $database, string $table): array
     return is_array($row) ? $row : [];
 }
 
-function stage09ResetRateLimit(string $runtime, string $target): void
+function stage09ResetRateLimit(string $runtime): void
 {
-    $directory = rtrim($runtime, '/\\') . ($target === 'yii2' ? '/cache' : '/yii3-cache');
+    $directory = rtrim($runtime, '/\\') . '/yii3-cache';
     if (is_dir($directory)) {
         $iterator = new RecursiveIteratorIterator(
             new RecursiveDirectoryIterator($directory, FilesystemIterator::SKIP_DOTS),
@@ -335,11 +335,8 @@ function stage09StorageSnapshot(string $directory): array
     return $entries;
 }
 
-function stage09CaptchaAnswer(string $target, string $html): string
+function stage09CaptchaAnswer(string $html): string
 {
-    if ($target === 'yii2') {
-        return 'testme';
-    }
     $document = new DOMDocument();
     $previous = libxml_use_internal_errors(true);
     $loaded = $document->loadHTML($html);
@@ -449,13 +446,10 @@ function stage09RunTarget(
     $checks = [];
     $facts = [];
     $client = new Stage09Client($baseUrl, $cookiePath);
-    $other = $name === 'yii2' ? 'yii3' : 'yii2';
     $mailDir = $runtime . '/mail';
-    $resumeDir = $name === 'yii2' ? $runtime . '/storage/resumes' : $runtime . '/resumes';
-    $logFile = $name === 'yii2' ? $runtime . '/logs/app.log' : $runtime . '/logs/stage05.log';
-    $captcha = static function (string $html) use ($name): string {
-        return stage09CaptchaAnswer($name, $html);
-    };
+    $resumeDir = $runtime . '/resumes';
+    $logFile = $runtime . '/logs/stage05.log';
+    $captcha = static fn(string $html): string => stage09CaptchaAnswer($html);
     $formPage = static function (Stage09Client $http, string $path) use ($captcha): array {
         $page = $http->get($path);
         if ($page['status'] !== 200) {
@@ -514,13 +508,11 @@ function stage09RunTarget(
             'status' => $response['status'],
         ]);
     }
-    if ($name === 'yii3') {
-        foreach (['/site/contact', '/site/order', '/site/opportunity'] as $path) {
-            $response = $client->get($path);
-            stage09Check($checks, $name . '.route.legacy.' . trim($path, '/'), $response['status'] === 200, [
-                'status' => $response['status'],
-            ]);
-        }
+    foreach (['/site/contact', '/site/order', '/site/opportunity'] as $path) {
+        $response = $client->get($path);
+        stage09Check($checks, $name . '.route.legacy.' . trim($path, '/'), $response['status'] === 200, [
+            'status' => $response['status'],
+        ]);
     }
     $contactPage = $client->get('/fa/contact');
     $contactMarkup = true;
@@ -559,7 +551,7 @@ function stage09RunTarget(
     ]);
 
     // B. CSRF missing/invalid on all three forms, including multipart upload.
-    stage09ResetRateLimit($runtime, $name);
+    stage09ResetRateLimit($runtime);
     $resumeFixturePath = $runtime . '/stage09-fixture-resume.pdf';
     $resumeMarker = 'STAGE09_RESUME_MARKER_' . bin2hex(random_bytes(8));
     $resumeBytes = "%PDF-1.4\n% {$resumeMarker}\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n";
@@ -611,7 +603,7 @@ function stage09RunTarget(
         && $filesInDirectory($resumeDir) === $beforeResumeFiles);
 
     // C. Invalid contact input: errors shown, escaped, no side effects.
-    stage09ResetRateLimit($runtime, $name);
+    stage09ResetRateLimit($runtime);
     $form = $formPage($client, '/fa/contact');
     $xss = "<script>stage09_xss()</script>";
     $invalidContact = $client->post('/fa/contact', [
@@ -657,7 +649,7 @@ function stage09RunTarget(
         && stage09MailFiles($mailDir) === $beforeMails);
 
     // D. D02 explicit decision: empty CAPTCHA answer.
-    stage09ResetRateLimit($runtime, $name);
+    stage09ResetRateLimit($runtime);
     $form = $formPage($client, '/fa/contact');
     $emptyCaptchaRows = stage09Count($adminDb, $database, 'contact_submission');
     $emptyCaptchaMails = stage09MailFiles($mailDir);
@@ -678,17 +670,12 @@ function stage09RunTarget(
         'mailsAdded' => count(stage09MailFiles($mailDir)) - count($emptyCaptchaMails),
     ];
     $facts['d02'] = $d02;
-    if ($name === 'yii2') {
-        stage09Check($checks, $name . '.captcha.d02-baseline-accepts-empty',
-            $d02['status'] === 302 && $d02['rowsAdded'] === 1 && $d02['mailsAdded'] === 1, $d02);
-    } else {
-        stage09Check($checks, $name . '.captcha.d02-rejects-empty',
-            $d02['status'] === 200 && $d02['rowsAdded'] === 0 && $d02['mailsAdded'] === 0
-            && str_contains($emptyCaptcha['body'], 'پاسخ اعتبارسنجی صحیح نیست.'), $d02);
-    }
+    stage09Check($checks, $name . '.captcha.d02-rejects-empty',
+        $d02['status'] === 200 && $d02['rowsAdded'] === 0 && $d02['mailsAdded'] === 0
+        && str_contains($emptyCaptcha['body'], 'پاسخ اعتبارسنجی صحیح نیست.'), $d02);
 
     // E. Contact success, side effects, flash, duplicate submit.
-    stage09ResetRateLimit($runtime, $name);
+    stage09ResetRateLimit($runtime);
     $form = $formPage($client, '/fa/contact');
     $rowsBefore = stage09Count($adminDb, $database, 'contact_submission');
     $mailsBefore = stage09MailFiles($mailDir);
@@ -759,7 +746,7 @@ function stage09RunTarget(
         && count(stage09MailFiles($mailDir)) === count($mailsBefore) + 2, $facts['contact_duplicate']);
 
     // F. Contact DB failure: no row, no mail, error surfaced.
-    stage09ResetRateLimit($runtime, $name);
+    stage09ResetRateLimit($runtime);
     $adminDb->exec("CREATE TRIGGER `$database`.`stage09_fail_contact` BEFORE INSERT ON `$database`.`contact_submission` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'stage09 forced contact failure'");
     $rowsBeforeFailure = stage09Count($adminDb, $database, 'contact_submission');
     $mailsBeforeFailure = stage09MailFiles($mailDir);
@@ -773,19 +760,15 @@ function stage09RunTarget(
     stage09Check($checks, $name . '.contact.db-failure.no-partial',
         stage09Count($adminDb, $database, 'contact_submission') === $rowsBeforeFailure
         && stage09MailFiles($mailDir) === $mailsBeforeFailure, $facts['contact_db_failure']);
-    if ($name === 'yii2') {
-        stage09Check($checks, $name . '.contact.db-failure.baseline-500', $contactFailure['status'] === 500, $facts['contact_db_failure']);
-    } else {
-        stage09Check($checks, $name . '.contact.db-failure.handled-error',
-            $contactFailure['status'] === 302 && stage09LocationPath($contactFailure) === '/fa/contact', $facts['contact_db_failure']);
-        $errorPage = $client->get('/fa/contact');
-        stage09Check($checks, $name . '.contact.db-failure.error-flash',
-            str_contains($errorPage['body'], 'alert-danger')
-            && str_contains($errorPage['body'], 'هنگام ثبت اطلاعات خطایی رخ داد.'));
-    }
+    stage09Check($checks, $name . '.contact.db-failure.handled-error',
+        $contactFailure['status'] === 302 && stage09LocationPath($contactFailure) === '/fa/contact', $facts['contact_db_failure']);
+    $errorPage = $client->get('/fa/contact');
+    stage09Check($checks, $name . '.contact.db-failure.error-flash',
+        str_contains($errorPage['body'], 'alert-danger')
+        && str_contains($errorPage['body'], 'هنگام ثبت اطلاعات خطایی رخ داد.'));
 
     // G. Order invalid input.
-    stage09ResetRateLimit($runtime, $name);
+    stage09ResetRateLimit($runtime);
     $orderRowsBefore = stage09Count($adminDb, $database, 'order_submission');
     $orderMailsBefore = stage09MailFiles($mailDir);
     $form = $formPage($client, '/fa/order');
@@ -806,7 +789,7 @@ function stage09RunTarget(
     ]);
 
     // H. Order success, flush normalization, notification disabled, DB failure.
-    stage09ResetRateLimit($runtime, $name);
+    stage09ResetRateLimit($runtime);
     $form = $formPage($client, '/fa/order');
     $orderMailsBefore = stage09MailFiles($mailDir);
     $orderRowsBefore = stage09Count($adminDb, $database, 'order_submission');
@@ -871,7 +854,7 @@ function stage09RunTarget(
         && count(stage09MailFiles($mailDir)) === $mailCountBeforeDisabled, [
         'status' => $orderDisabled['status'],
     ]);
-    stage09ResetRateLimit($runtime, $name);
+    stage09ResetRateLimit($runtime);
     $adminDb->exec("CREATE TRIGGER `$database`.`stage09_fail_order` BEFORE INSERT ON `$database`.`order_submission` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'stage09 forced order failure'");
     $rowsBeforeFailure = stage09Count($adminDb, $database, 'order_submission');
     $mailsBeforeFailure = stage09MailFiles($mailDir);
@@ -885,16 +868,12 @@ function stage09RunTarget(
     stage09Check($checks, $name . '.order.db-failure.no-partial',
         stage09Count($adminDb, $database, 'order_submission') === $rowsBeforeFailure
         && stage09MailFiles($mailDir) === $mailsBeforeFailure, $facts['order_db_failure']);
-    if ($name === 'yii2') {
-        stage09Check($checks, $name . '.order.db-failure.baseline-500', $orderFailure['status'] === 500, $facts['order_db_failure']);
-    } else {
-        stage09Check($checks, $name . '.order.db-failure.handled-error', $orderFailure['status'] === 302, $facts['order_db_failure']);
-        $errorPage = $client->get('/fa/order');
-        stage09Check($checks, $name . '.order.db-failure.error-flash', str_contains($errorPage['body'], 'alert-danger'));
-    }
+    stage09Check($checks, $name . '.order.db-failure.handled-error', $orderFailure['status'] === 302, $facts['order_db_failure']);
+    $errorPage = $client->get('/fa/order');
+    stage09Check($checks, $name . '.order.db-failure.error-flash', str_contains($errorPage['body'], 'alert-danger'));
 
     // I. Opportunity invalid resumes and fields.
-    stage09ResetRateLimit($runtime, $name);
+    stage09ResetRateLimit($runtime);
     $oppRowsBefore = stage09Count($adminDb, $database, 'opportunity_submission');
     $oppMailsBefore = stage09MailFiles($mailDir);
     $oppFilesBefore = $filesInDirectory($resumeDir);
@@ -954,7 +933,7 @@ function stage09RunTarget(
         && $filesInDirectory($resumeDir) === $oppFilesBefore);
 
     // J. Opportunity success without resume.
-    stage09ResetRateLimit($runtime, $name);
+    stage09ResetRateLimit($runtime);
     $form = $formPage($client, '/fa/opportunity');
     $mailsBefore = stage09MailFiles($mailDir);
     $rowsBefore = stage09Count($adminDb, $database, 'opportunity_submission');
@@ -992,7 +971,7 @@ function stage09RunTarget(
     stage09Check($checks, $name . '.opportunity.success.flash', str_contains($flashOpp['body'], 'alert-success'));
 
     // K. Opportunity success with private PDF resume.
-    stage09ResetRateLimit($runtime, $name);
+    stage09ResetRateLimit($runtime);
     $form = $formPage($client, '/fa/opportunity');
     $mailsBefore = stage09MailFiles($mailDir);
     $rowsBefore = stage09Count($adminDb, $database, 'opportunity_submission');
@@ -1045,8 +1024,7 @@ function stage09RunTarget(
         'leaksStoredName' => str_contains($newMails[0]['body'] ?? '', $storedName),
     ]);
     $publicLeaks = array_merge(
-        stage09FindMarkerInTree($repositoryRoot . '/frontend/web/upload', $resumeMarker),
-        stage09FindMarkerInTree($repositoryRoot . '/apps/yii3/public/upload', $resumeMarker),
+                stage09FindMarkerInTree($repositoryRoot . '/apps/yii3/public/upload', $resumeMarker),
     );
     stage09Check($checks, $name . '.opportunity.resume.not-publicly-stored', $publicLeaks === [], [
         'publicMatches' => $publicLeaks,
@@ -1059,7 +1037,7 @@ function stage09RunTarget(
     ]);
 
     // L. Opportunity DB failure: no row/mail, cleanup of stored resume.
-    stage09ResetRateLimit($runtime, $name);
+    stage09ResetRateLimit($runtime);
     $adminDb->exec("CREATE TRIGGER `$database`.`stage09_fail_opportunity` BEFORE INSERT ON `$database`.`opportunity_submission` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'stage09 forced opportunity failure'");
     $rowsBeforeFailure = stage09Count($adminDb, $database, 'opportunity_submission');
     $mailsBeforeFailure = stage09MailFiles($mailDir);
@@ -1086,15 +1064,10 @@ function stage09RunTarget(
     stage09Check($checks, $name . '.opportunity.db-failure.no-row-no-mail',
         stage09Count($adminDb, $database, 'opportunity_submission') === $rowsBeforeFailure
         && stage09MailFiles($mailDir) === $mailsBeforeFailure, $facts['opportunity_db_failure']);
-    if ($name === 'yii2') {
-        stage09Check($checks, $name . '.opportunity.db-failure.baseline-500-orphan-file',
-            $oppFailure['status'] === 500 && count($facts['opportunity_db_failure']['newFiles']) === 1, $facts['opportunity_db_failure']);
-    } else {
-        stage09Check($checks, $name . '.opportunity.db-failure.handled-cleanup',
-            $oppFailure['status'] === 200
-            && str_contains($oppFailure['body'], 'درخواست شما ذخیره نشد')
-            && $failureFiles === $filesBeforeFailure, $facts['opportunity_db_failure']);
-    }
+    stage09Check($checks, $name . '.opportunity.db-failure.handled-cleanup',
+        $oppFailure['status'] === 200
+        && str_contains($oppFailure['body'], 'درخواست شما ذخیره نشد')
+        && $failureFiles === $filesBeforeFailure, $facts['opportunity_db_failure']);
 
     // M. Logged-in GET /opportunity redirects to admin (baseline contract).
     $loginClient = new Stage09Client($baseUrl, $cookiePath . '-login');
@@ -1117,7 +1090,7 @@ function stage09RunTarget(
         && str_contains($loggedInOpportunity['headers']['location'][0] ?? '', '/admin/opportunity/index'), $facts['logged_in_opportunity']);
 
     // N. Admin recipients and deduplication.
-    stage09ResetRateLimit($runtime, $name);
+    stage09ResetRateLimit($runtime);
     $adminDb->exec("INSERT INTO `$database`.`auth_assignment` (item_name, user_id, created_at) VALUES ('admin', 1, " . time() . ')');
     stage09UpdateSetting($adminDb, $database, 'notify_admins', '1');
     $form = $formPage($client, '/fa/contact');
@@ -1160,7 +1133,7 @@ function stage09RunTarget(
     ]);
 
     // O. SMTP failure: form still succeeds with DB row and no captured mail.
-    stage09ResetRateLimit($runtime, $name);
+    stage09ResetRateLimit($runtime);
     stage09UpdateSetting($adminDb, $database, 'smtp_host', '127.0.0.1');
     stage09UpdateSetting($adminDb, $database, 'smtp_port', '1');
     stage09UpdateSetting($adminDb, $database, 'smtp_encryption', '');
@@ -1194,7 +1167,7 @@ function stage09RunTarget(
     stage09Check($checks, $name . '.smtp-failure.success-flash', str_contains($smtpFlash['body'], 'alert-success'));
 
     // P. Rate limit: 5 POSTs allowed, 6th is 429, scopes independent, GET unaffected.
-    stage09ResetRateLimit($runtime, $name);
+    stage09ResetRateLimit($runtime);
     $rateStatuses = [];
     for ($i = 0; $i < 5; $i++) {
         $form = $formPage($client, '/fa/contact');
@@ -1269,50 +1242,25 @@ try {
     $seedPassword = 'Stage09-' . bin2hex(random_bytes(8));
     $token = bin2hex(random_bytes(6));
     $sourceDatabase = 'stage05_forms_seed_' . $token;
-    $yii2Database = 'stage05_forms_yii2_' . $token;
     $yii3Database = 'stage05_forms_yii3_' . $token;
-    $databaseNames = [$sourceDatabase, $yii2Database, $yii3Database];
-    $yii2User = 'stage05_forms_y2_' . $token;
+    $databaseNames = [$sourceDatabase, $yii3Database];
     $yii3User = 'stage05_forms_y3_' . $token;
-    $yii2Password = bin2hex(random_bytes(24));
     $yii3Password = bin2hex(random_bytes(24));
-    $applicationUsers = [$yii2User, $yii3User];
-    $yii2Runtime = stage05CreateRuntime('stage05-yii2-forms-', $token);
+    $applicationUsers = [$yii3User];
     $yii3Runtime = stage05CreateRuntime('stage05-yii3-forms-', $token);
-    $runtimePaths = [$yii2Runtime, $yii3Runtime];
+    $runtimePaths = [$yii3Runtime];
     $repositoryRoot = dirname(__DIR__, 3);
-    $realStorageSnapshotBefore = stage09StorageSnapshot($repositoryRoot . '/storage/resumes');
+    $realStorageSnapshotBefore = stage09StorageSnapshot($repositoryRoot . '/apps/yii3/storage/resumes');
 
-    stage05PortAvailable(STAGE05_YII2_PORT);
     stage05PortAvailable(STAGE05_YII3_PORT);
     stage05CreateSchema($adminDb, $sourceDatabase);
     stage09CreateSchema($adminDb, $sourceDatabase);
     stage05Seed($adminDb, $sourceDatabase, $seedPassword);
     stage09Seed($adminDb, $sourceDatabase);
-    stage05CloneDatabase($adminDb, $sourceDatabase, $yii2Database);
     stage05CloneDatabase($adminDb, $sourceDatabase, $yii3Database);
-    stage05CreateAppUser($adminDb, $yii2User, $yii2Password, $yii2Database);
     stage05CreateAppUser($adminDb, $yii3User, $yii3Password, $yii3Database);
 
-    $yii2Base = 'http://127.0.0.1:' . STAGE05_YII2_PORT;
     $yii3Base = 'http://127.0.0.1:' . STAGE05_YII3_PORT;
-    [$yii2Process] = stage05StartServer(
-        [
-            PHP_BINARY, '-d', 'date.timezone=UTC', '-d', 'upload_max_filesize=16M', '-d', 'post_max_size=20M',
-            '-S', '127.0.0.1:' . STAGE05_YII2_PORT,
-            '-t', $repositoryRoot . '/frontend/web', __DIR__ . '/yii2-router.php',
-        ],
-        [
-            'STAGE05_YII2_DB_DSN' => "mysql:host=127.0.0.1;port=13362;dbname={$yii2Database};charset=utf8mb4",
-            'STAGE05_YII2_DB_USER' => $yii2User,
-            'STAGE05_YII2_DB_PASSWORD' => $yii2Password,
-            'STAGE05_YII2_RUNTIME_PATH' => $yii2Runtime,
-            'STAGE08_PUBLIC' => '1',
-            'STAGE07_COOKIE_KEY' => bin2hex(random_bytes(32)),
-        ],
-        $yii2Runtime . '/yii2-server.log',
-    );
-    $servers[] = $yii2Process;
     [$yii3Process] = stage05StartServer(
         [
             PHP_BINARY, '-d', 'date.timezone=UTC', '-d', 'upload_max_filesize=16M', '-d', 'post_max_size=20M',
@@ -1335,79 +1283,34 @@ try {
     );
     $servers[] = $yii3Process;
 
-    stage05WaitForPage($yii2Base, '/fa/contact', 60);
     stage05WaitForPage($yii3Base, '/fa/contact', 60);
 
-    $yii2Result = stage09RunTarget(
-        'yii2', $yii2Base, $yii2Runtime . '/cookies-forms',
-        $adminDb, $yii2Database, $seedPassword, $yii2Runtime, $repositoryRoot,
-    );
     $yii3Result = stage09RunTarget(
         'yii3', $yii3Base, $yii3Runtime . '/cookies-forms',
         $adminDb, $yii3Database, $seedPassword, $yii3Runtime, $repositoryRoot,
     );
 
-    $checks = array_merge($yii2Result['checks'], $yii3Result['checks']);
-    $y2 = $yii2Result['facts'];
+    $checks = $yii3Result['checks'];
     $y3 = $yii3Result['facts'];
 
-    stage09Check($checks, 'cross-target.captcha.d02-target-specific',
-        $y2['d02']['status'] === 302 && $y2['d02']['rowsAdded'] === 1
-        && $y3['d02']['status'] === 200 && $y3['d02']['rowsAdded'] === 0, [
-        'yii2' => $y2['d02'],
-        'yii3' => $y3['d02'],
-    ]);
-    stage09Check($checks, 'cross-target.contact.success-row-equal', $y2['success_rows']['contact'] === $y3['success_rows']['contact'], [
-        'yii2' => $y2['success_rows']['contact'],
-        'yii3' => $y3['success_rows']['contact'],
-    ]);
-    stage09Check($checks, 'cross-target.order.success-row-equal', $y2['success_rows']['order'] === $y3['success_rows']['order'], [
-        'yii2' => $y2['success_rows']['order'],
-        'yii3' => $y3['success_rows']['order'],
-    ]);
-    stage09Check($checks, 'cross-target.opportunity.success-row-equal',
-        $y2['success_rows']['opportunity'] === $y3['success_rows']['opportunity']);
-    stage09Check($checks, 'cross-target.mail-contract-equal',
-        $y2['success_mail_contract'] === $y3['success_mail_contract'], [
-        'yii2' => $y2['success_mail_contract'],
-        'yii3' => $y3['success_mail_contract'],
-    ]);
-    stage09Check($checks, 'cross-target.duplicate-submit-equal',
-        $y2['contact_duplicate'] === $y3['contact_duplicate'], [
-        'yii2' => $y2['contact_duplicate'],
-        'yii3' => $y3['contact_duplicate'],
-    ]);
-    stage09Check($checks, 'cross-target.contact-db-failure-difference',
-        $y2['contact_db_failure']['status'] === 500 && $y3['contact_db_failure']['status'] === 302);
-    stage09Check($checks, 'cross-target.order-db-failure-difference',
-        $y2['order_db_failure']['status'] === 500 && $y3['order_db_failure']['status'] === 302);
-    stage09Check($checks, 'cross-target.opportunity-db-failure-cleanup',
-        $y2['opportunity_db_failure']['status'] === 500
-        && count($y2['opportunity_db_failure']['newFiles']) === 1
-        && $y3['opportunity_db_failure']['status'] === 200
-        && $y3['opportunity_db_failure']['newFiles'] === [], [
-        'yii2' => $y2['opportunity_db_failure'],
-        'yii3' => $y3['opportunity_db_failure'],
-    ]);
-    stage09Check($checks, 'cross-target.logged-in-opportunity-redirect',
-        str_contains($y2['logged_in_opportunity']['location'], '/admin/opportunity/index')
-        && str_contains($y3['logged_in_opportunity']['location'], '/admin/opportunity/index'));
-    stage09Check($checks, 'cross-target.smtp-failure-equal',
-        $y2['smtp_failure']['status'] === $y3['smtp_failure']['status']
-        && $y2['smtp_failure']['rowsAdded'] === 1 && $y3['smtp_failure']['rowsAdded'] === 1
-        && $y2['smtp_failure']['mailsAdded'] === 0 && $y3['smtp_failure']['mailsAdded'] === 0
-        && $y2['smtp_failure']['logged'] && $y3['smtp_failure']['logged'], [
-        'yii2' => $y2['smtp_failure'],
-        'yii3' => $y3['smtp_failure'],
-    ]);
-    stage09Check($checks, 'cross-target.rate-limit-equal',
-        $y2['rate_limit']['statuses'] === $y3['rate_limit']['statuses']
-        && $y2['rate_limit']['getAfterLimit'] === 200
-        && $y3['rate_limit']['getAfterLimit'] === 200, [
-        'yii2' => $y2['rate_limit'],
-        'yii3' => $y3['rate_limit'],
-    ]);
-    $realStorageSnapshotAfter = stage09StorageSnapshot($repositoryRoot . '/storage/resumes');
+    stage09Check($checks, 'yii3.captcha.d02-rejected-without-write',
+        $y3['d02']['status'] === 200 && $y3['d02']['rowsAdded'] === 0, ['yii3' => $y3['d02']]);
+    stage09Check($checks, 'yii3.contact.db-failure-handled',
+        $y3['contact_db_failure']['status'] === 302, ['yii3' => $y3['contact_db_failure']]);
+    stage09Check($checks, 'yii3.order.db-failure-handled',
+        $y3['order_db_failure']['status'] === 302, ['yii3' => $y3['order_db_failure']]);
+    stage09Check($checks, 'yii3.opportunity.db-failure-cleanup',
+        $y3['opportunity_db_failure']['status'] === 200
+        && $y3['opportunity_db_failure']['newFiles'] === [], ['yii3' => $y3['opportunity_db_failure']]);
+    stage09Check($checks, 'yii3.opportunity.logged-in-redirect',
+        str_contains($y3['logged_in_opportunity']['location'], '/admin/opportunity/index'));
+    stage09Check($checks, 'yii3.smtp-failure-record-kept',
+        $y3['smtp_failure']['rowsAdded'] === 1
+        && $y3['smtp_failure']['mailsAdded'] === 0
+        && $y3['smtp_failure']['logged'], ['yii3' => $y3['smtp_failure']]);
+    stage09Check($checks, 'yii3.rate-limit-recovers-on-get',
+        $y3['rate_limit']['getAfterLimit'] === 200, ['yii3' => $y3['rate_limit']]);
+    $realStorageSnapshotAfter = stage09StorageSnapshot($repositoryRoot . '/apps/yii3/storage/resumes');
     stage09Check($checks, 'isolation.real-storage-unchanged', $realStorageSnapshotAfter === $realStorageSnapshotBefore, [
         'before' => count($realStorageSnapshotBefore),
         'after' => count($realStorageSnapshotAfter),
@@ -1415,16 +1318,15 @@ try {
 
     fwrite(STDOUT, json_encode([
         'status' => 'passed',
-        'yii2_checks' => count($yii2Result['checks']),
         'yii3_checks' => count($yii3Result['checks']),
         'checks' => $checks,
-        'facts' => ['yii2' => $y2, 'yii3' => $y3],
+        'facts' => ['yii3' => $y3],
     ], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR) . PHP_EOL);
 } catch (Throwable $exception) {
     $failed = true;
     fwrite(STDERR, 'Stage 09 public forms test failed: ' . $exception->getMessage() . PHP_EOL);
     foreach ($runtimePaths as $runtimePath) {
-        foreach (['yii2-server.log', 'yii3-server.log', 'logs/app.log', 'logs/stage05.log'] as $logName) {
+        foreach (['yii3-server.log', 'logs/app.log', 'logs/stage05.log'] as $logName) {
             $logPath = $runtimePath . DIRECTORY_SEPARATOR . $logName;
             if (is_file($logPath)) {
                 $lines = file($logPath, FILE_IGNORE_NEW_LINES);

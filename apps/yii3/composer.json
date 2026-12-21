@@ -9,7 +9,9 @@
         "ext-mbstring": "*",
         "ext-pdo": "*",
         "ext-pdo_mysql": "*",
+        "ezyang/htmlpurifier": "^4.19",
         "httpsoft/http-message": "1.1.6",
+        "symfony/mailer": "^7.4",
         "yiisoft/access": "2.0.2",
         "yiisoft/auth": "3.3.1",
         "yiisoft/config": "1.6.2",
@@ -38,6 +40,10 @@
             "Kaman\\Yii3\\": "src/"
         }
     },
+    "require-dev": {
+        "phpstan/phpstan": "~2.1.0",
+        "squizlabs/php_codesniffer": "~3.13.0"
+    },
     "autoload-dev": {
         "psr-4": {
             "Kaman\\Yii3\\Tests\\": "tests/"
@@ -52,8 +58,18 @@
         "sort-packages": true
     },
     "scripts": {
-        "test": "php tests/contract.php",
+        "test": "php tests/run-all.php",
+        "lint": "php tests/php-lint.php",
+        "analyse": "phpstan analyse --configuration=phpstan.neon --no-progress",
+        "style": "phpcs --standard=phpcs.xml",
         "serve": "php -S 127.0.0.1:8138 -t public public/router.php",
-        "security:audit": "composer audit --locked --abandoned=report"
+        "security:audit": "composer audit --locked --abandoned=report",
+        "ci": [
+            "@security:audit",
+            "@lint",
+            "@style",
+            "@analyse",
+            "@test"
+        ]
     }
 }

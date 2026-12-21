@@ -15,9 +15,12 @@ use Yiisoft\User\CurrentUser;
 
 final class MaintenanceMiddleware implements MiddlewareInterface
 {
-    public function __construct(private readonly SystemSettings $settings, private readonly CurrentUser $user,
-        private readonly ResponseFactoryInterface $responses, private readonly StreamFactoryInterface $streams)
-    {
+    public function __construct(
+        private readonly SystemSettings $settings,
+        private readonly CurrentUser $user,
+        private readonly ResponseFactoryInterface $responses,
+        private readonly StreamFactoryInterface $streams
+    ) {
     }
 
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface

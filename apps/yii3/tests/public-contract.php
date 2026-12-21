@@ -657,34 +657,26 @@ try {
     $adminDb = stage05ValidateTarget();
     $token = bin2hex(random_bytes(6));
     $sourceDatabase = 'stage05_public_seed_' . $token;
-    $yii2Database = 'stage05_public_yii2_' . $token;
     $yii3Database = 'stage05_public_yii3_' . $token;
-    $databaseNames = [$sourceDatabase, $yii2Database, $yii3Database];
-    $yii2User = 'stage05_public_y2_' . $token;
+    $databaseNames = [$sourceDatabase, $yii3Database];
     $yii3User = 'stage05_public_y3_' . $token;
-    $yii2Password = bin2hex(random_bytes(24));
     $yii3Password = bin2hex(random_bytes(24));
-    $applicationUsers = [$yii2User, $yii3User];
-    $yii2Runtime = stage05CreateRuntime('stage05-yii2-public-', $token);
+    $applicationUsers = [$yii3User];
     $yii3Runtime = stage05CreateRuntime('stage05-yii3-public-', $token);
-    $runtimePaths = [$yii2Runtime, $yii3Runtime];
+    $runtimePaths = [$yii3Runtime];
     $uploadPath = $yii3Runtime . DIRECTORY_SEPARATOR . 'public-upload';
     if (!mkdir($uploadPath, 0700, true)) {
         throw new RuntimeException('Unable to prepare isolated public media fixture directory.');
     }
-    stage05PortAvailable(STAGE05_YII2_PORT);
     stage05PortAvailable(STAGE05_YII3_PORT);
     stage05CreateSchema($adminDb, $sourceDatabase);
     stage08CreatePublicSchema($adminDb, $sourceDatabase);
     stage05Seed($adminDb, $sourceDatabase, bin2hex(random_bytes(16)));
     stage08Seed($adminDb, $sourceDatabase);
-    stage05CloneDatabase($adminDb, $sourceDatabase, $yii2Database);
     stage05CloneDatabase($adminDb, $sourceDatabase, $yii3Database);
-    stage05CreateAppUser($adminDb, $yii2User, $yii2Password, $yii2Database);
     stage05CreateAppUser($adminDb, $yii3User, $yii3Password, $yii3Database);
 
     $repositoryRoot = dirname(__DIR__, 3);
-    $yii2Base = 'http://127.0.0.1:' . STAGE05_YII2_PORT;
     $yii3Base = 'http://127.0.0.1:' . STAGE05_YII3_PORT;
     $holdSeconds = 0;
     foreach ($argv as $argument) {
@@ -692,31 +684,6 @@ try {
             $holdSeconds = min((int) $match[1], 120);
         }
     }
-    [$yii2Process] = stage05StartServer(
-        [
-            PHP_BINARY, '-d', 'date.timezone=UTC', '-S', '127.0.0.1:' . STAGE05_YII2_PORT,
-            '-t', $repositoryRoot . '/frontend/web', __DIR__ . '/yii2-router.php',
-        ],
-        [
-            'STAGE05_YII2_DB_DSN' => "mysql:host=127.0.0.1;port=13362;dbname={$yii2Database};charset=utf8mb4",
-            'STAGE05_YII2_DB_USER' => $yii2User,
-            'STAGE05_YII2_DB_PASSWORD' => $yii2Password,
-            'STAGE05_YII2_RUNTIME_PATH' => $yii2Runtime,
-            'STAGE08_PUBLIC' => '1',
-            'STAGE07_COOKIE_KEY' => bin2hex(random_bytes(32)),
-        ],
-        $yii2Runtime . '/yii2-server.log',
-    );
-    $servers[] = $yii2Process;
-    stage05WaitForPage($yii2Base, '/fa/index', 60);
-    $yii2Result = stage08RunTarget('yii2', $yii2Base, $yii2Runtime . '/cookies-public');
-    if ($holdSeconds > 0) {
-        fwrite(STDOUT, "Yii2 synthetic visual endpoint is ready at {$yii2Base}; it will remain available for {$holdSeconds} seconds.\n");
-        sleep($holdSeconds);
-    }
-    stage05StopServer($yii2Process);
-    array_pop($servers);
-
     [$yii3Process] = stage05StartServer(
         [
             PHP_BINARY, '-d', 'date.timezone=UTC', '-S', '127.0.0.1:' . STAGE05_YII3_PORT,
@@ -743,19 +710,20 @@ try {
         fwrite(STDOUT, "Yii3 synthetic visual endpoint is ready at {$yii3Base}; it will remain available for {$holdSeconds} seconds.\n");
         sleep($holdSeconds);
     }
-    $checks = array_merge($yii2Result['checks'], $yii3Result['checks']);
+    $checks = $yii3Result['checks'];
     $stylesheetParity = [];
     foreach (['app.css', 'design-system.css', 'fonts.css'] as $stylesheet) {
-        $stylesheetParity[$stylesheet] = isset($yii2Result['stylesheets'][$stylesheet], $yii3Result['stylesheets'][$stylesheet])
+        $local = $repositoryRoot . '/apps/yii3/public/assets/copied/css/' . $stylesheet;
+        $stylesheetParity[$stylesheet] = isset($yii3Result['stylesheets'][$stylesheet])
+            && is_file($local)
             && hash_equals(
-                hash('sha256', $yii2Result['stylesheets'][$stylesheet]),
+                hash('sha256', (string) file_get_contents($local)),
                 hash('sha256', $yii3Result['stylesheets'][$stylesheet]),
             );
     }
-    stage08Check($checks, 'cross-target.assets.css-identical', !in_array(false, $stylesheetParity, true), $stylesheetParity);
+    stage08Check($checks, 'assets.css-served-matches-repo', !in_array(false, $stylesheetParity, true), $stylesheetParity);
     fwrite(STDOUT, json_encode([
         'status' => 'passed',
-        'yii2_checks' => count($yii2Result['checks']),
         'yii3_checks' => count($yii3Result['checks']),
         'results' => $checks,
     ], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR) . PHP_EOL);
@@ -763,7 +731,7 @@ try {
     $failed = true;
     fwrite(STDERR, 'Stage 08 public contract failed: ' . $exception->getMessage() . PHP_EOL);
     foreach ($runtimePaths as $runtimePath) {
-        foreach (['yii2-server.log', 'yii3-server.log', 'logs/app.log', 'logs/stage05.log'] as $logName) {
+        foreach (['yii3-server.log', 'logs/app.log', 'logs/stage05.log'] as $logName) {
             $logPath = $runtimePath . DIRECTORY_SEPARATOR . $logName;
             if (is_file($logPath)) {
                 $lines = file($logPath, FILE_IGNORE_NEW_LINES);

@@ -70,8 +70,10 @@ final readonly class RouteAuthorization
         if ($userId === null || $permission === null) {
             return false;
         }
-        if ($controller === 'user' && in_array($action, ['profile', 'change'], true)
-            && $targetUserId !== null && (string) $targetUserId !== (string) $userId) {
+        if (
+            $controller === 'user' && in_array($action, ['profile', 'change'], true)
+            && $targetUserId !== null && (string) $targetUserId !== (string) $userId
+        ) {
             return false;
         }
         return $this->access->userHasPermission($userId, 'accessAdmin', $parameters)

@@ -1,0 +1,89 @@
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+@source "../../../../../views/**/*.php";
+@source "../../../../../src/**/*.php";
+
+@source "../../../../js/**/*.js";
+
+@plugin "daisyui" {
+  themes: false;
+  prefix: "d-";
+  logs: false;
+  include: properties, rootcolor, rootscrolllock, scrollbar, svg,
+           button, badge, input, select, textarea, checkbox, radio, toggle, fileinput,
+           modal, tab, loading;
+}
+
+@plugin "daisyui/theme" {
+  name: "site-light";
+  default: true;
+  prefersdark: false;
+  color-scheme: light;
+  --color-base-100: #ffffff;
+  --color-base-200: #f6f7fb;
+  --color-base-300: #e3e7ef;
+  --color-base-content: #172033;
+  --color-primary: #4f5fd7;
+  --color-primary-content: #ffffff;
+  --color-secondary: #65728a;
+  --color-secondary-content: #ffffff;
+  --color-accent: #168c82;
+  --color-accent-content: #ffffff;
+  --color-neutral: #202a3d;
+  --color-neutral-content: #f7f8fb;
+  --color-info: #3974c8;
+  --color-info-content: #ffffff;
+  --color-success: #188064;
+  --color-success-content: #ffffff;
+  --color-warning: #a36517;
+  --color-warning-content: #ffffff;
+  --color-error: #bd4057;
+  --color-error-content: #ffffff;
+  --radius-selector: .5rem;
+  --radius-field: .625rem;
+  --radius-box: 1rem;
+  --border: 1px;
+}
+
+@plugin "daisyui/theme" {
+  name: "site-dark";
+  default: false;
+  prefersdark: true;
+  color-scheme: dark;
+  --color-base-100: #171d2a;
+  --color-base-200: #101620;
+  --color-base-300: #2b3547;
+  --color-base-content: #e8ebf2;
+  --color-primary: #8e9aff;
+  --color-primary-content: #101525;
+  --color-secondary: #aeb7c8;
+  --color-secondary-content: #141a26;
+  --color-accent: #4fc1b4;
+  --color-accent-content: #0b2624;
+  --color-neutral: #0c111b;
+  --color-neutral-content: #e8ebf2;
+  --color-info: #79aaf0;
+  --color-info-content: #101620;
+  --color-success: #54b99c;
+  --color-success-content: #0c211b;
+  --color-warning: #d9a557;
+  --color-warning-content: #2b1c08;
+  --color-error: #ed788d;
+  --color-error-content: #2d0d14;
+  --radius-selector: .5rem;
+  --radius-field: .625rem;
+  --radius-box: 1rem;
+  --border: 1px;
+}
+
+@custom-variant dark (&:where([data-theme="site-dark"], [data-theme="site-dark"] *));
+
+@layer utilities {
+  .d-input-bordered,
+  .d-select-bordered,
+  .d-textarea-bordered,
+  .d-file-input-bordered {
+    border-style: solid;
+  }
+}

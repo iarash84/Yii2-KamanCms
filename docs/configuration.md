@@ -1,38 +1,45 @@
-# پیکربندی
+# تنظیمات و Environment
 
-تنظیمات مخصوص هر محیط در `.env` قرار می‌گیرند. فایل `.env.example` الگوی قابل انتشار است؛ خود `.env` شامل اطلاعات حساس است و نباید وارد Git شود.
+## فایل محیط
 
-## تنظیمات اصلی
+برنامه فایل `apps/yii3/.env` را می‌خواند؛ مسیر را می‌توان با `APP_ENV_FILE` تغییر داد. متغیرهای محیطی از قبل تنظیم‌شده اولویت دارند و فایل `.env` آن‌ها را بازنویسی نمی‌کند. از `apps/yii3/.env.example` کپی بگیرید یا اجازه دهید نصب‌کننده فایل را بسازد. این فایل در Git نادیده گرفته می‌شود.
+
+نمونهٔ حداقلی:
 
 ```dotenv
-YII_ENV=prod
-YII_DEBUG=0
-APP_URL=https://example.com
+APP_ENV=prod
 APP_LANGUAGE=fa
 ADMIN_LANGUAGE=fa
-DB_HOST=127.0.0.1
-DB_PORT=3306
-DB_NAME=yii2_kamancms
-DB_USER=app_user
-DB_PASSWORD=
-MAIL_USE_FILE_TRANSPORT=0
+APP_URL=https://example.com
+APP_COOKIE_VALIDATION_KEY=
+APP_DATA_ENCRYPTION_KEY=
 APP_ANALYTICS_KEY=
 APP_ANALYTICS_QUEUE_PATH=storage/analytics-queue
+
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_NAME=KamanCMS
+DB_USER=root
+DB_PASSWORD=
 ```
 
-برای مقدارهای دارای فاصله از کوتیشن استفاده کنید. دسترسی کاربر دیتابیس را به همان دیتابیس محدود کنید و از حساب root در production استفاده نکنید.
+برای تولید هر کلید تصادفی:
 
-## تنظیمات قابل مدیریت از پنل
+```powershell
+php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"
+```
 
-- مشخصات عمومی سایت: `/admin/setting`
-- زبان، تاریخ، Cache و Maintenance: `/admin/setting/system`
-- SMTP و اعلان فرم‌ها: `/admin/setting/email`
-- شبکه‌های اجتماعی: `/admin/setting/social`
+هر کلید باید مقدار مستقل و رمزنگاری‌شده در Secret Manager یا دسترسی محدود داشته باشد. کلیدها را در Git یا log قرار ندهید.
 
-تنظیمات حساس مانند رمز SMTP به‌شکل رمزنگاری‌شده نگهداری می‌شوند. کلیدهای رمزنگاری و رمز دیتابیس باید بیرون از مخزن و در اختیار مدیر سرور باشند.
+## ایمیل
 
-ارسال ایمیل با افزونه رسمی `yiisoft/yii2-symfonymailer` انجام می‌شود. حالت‌های بدون رمزنگاری، STARTTLS و SSL از پنل قابل انتخاب‌اند؛ در production از STARTTLS یا SSL و گواهی معتبر سرویس‌دهنده استفاده کنید.
+ارسال ایمیل با `symfony/mailer` انجام می‌شود. تنظیمات SMTP از پنل مدیریت (`/admin/setting/email`) ذخیره و رمز با `APP_DATA_ENCRYPTION_KEY` رمزنگاری می‌شود. حالت‌های بدون رمزنگاری، STARTTLS و SSL از پنل قابل انتخاب‌اند؛ در production از STARTTLS یا SSL و گواهی معتبر سرویس‌دهنده استفاده کنید. در تست‌ها و محیط‌های ایزوله ایمیل‌ها در فایل‌های capture ذخیره می‌شوند.
 
-## مسیرهای قابل‌نوشتن
+## مسیرهای runtime و storage
 
-به کاربر وب‌سرور فقط برای `runtime`، assetهای تولیدشده، پوشه‌های upload و مسیر صف Analytics مجوز نوشتن بدهید. ریشه پروژه، پوشه config و فایل `.env` نباید قابل‌نوشتن عمومی باشند.
+- `apps/yii3/runtime`: cache، session، log و HTML Purifier cache
+- `apps/yii3/storage`: رزومه‌ها، صف Analytics و در کانتینر فایل‌های `.env` و `.install.lock`
+- `apps/yii3/public/upload`: رسانه‌ها و آواتارها
+- `apps/yii3/public/assets/copied/css/app.css`: خروجی build شدهٔ CSS
+
+متغیرهای قدیمی `YII_ENV` و `YII_DEBUG` برای اجرای فعلی برنامه استفاده نمی‌شوند.

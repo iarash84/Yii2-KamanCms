@@ -48,9 +48,11 @@ final class Yii2RbacBridge implements AccessCheckerInterface
             $attributes[$item->getName()] = $row;
         }
 
-        foreach ($this->db->createCommand(
-            'SELECT parent, child FROM auth_item_child ORDER BY parent, child',
-        )->queryAll() as $row) {
+        foreach (
+            $this->db->createCommand(
+                'SELECT parent, child FROM auth_item_child ORDER BY parent, child',
+            )->queryAll() as $row
+        ) {
             $parent = (string) $row['parent'];
             $child = (string) $row['child'];
             if (!isset($itemList[$parent], $itemList[$child])) {
@@ -62,9 +64,11 @@ final class Yii2RbacBridge implements AccessCheckerInterface
 
         $items = new ReadOnlyItemsStorage($itemList, $edges);
         $assignmentList = [];
-        foreach ($this->db->createCommand(
-            'SELECT item_name, user_id, created_at FROM auth_assignment ORDER BY user_id, item_name',
-        )->queryAll() as $row) {
+        foreach (
+            $this->db->createCommand(
+                'SELECT item_name, user_id, created_at FROM auth_assignment ORDER BY user_id, item_name',
+            )->queryAll() as $row
+        ) {
             $itemName = (string) $row['item_name'];
             if (!$items->exists($itemName)) {
                 throw new RuntimeException('Yii2 RBAC assignment references an unknown item.');

@@ -35,8 +35,10 @@ final class PublicMediaAction
     public function handlePath(string $relative): ResponseInterface
     {
         $relative = rawurldecode($relative);
-        if ($relative === '' || str_contains($relative, "\0") || str_contains($relative, '\\')
-            || str_starts_with($relative, '/') || preg_match('#(?:^|/)\.\.?(/|$)#', $relative)) {
+        if (
+            $relative === '' || str_contains($relative, "\0") || str_contains($relative, '\\')
+            || str_starts_with($relative, '/') || preg_match('#(?:^|/)\.\.?(/|$)#', $relative)
+        ) {
             return $this->response(404, 'Not Found', 'text/plain; charset=utf-8');
         }
 
@@ -54,8 +56,10 @@ final class PublicMediaAction
             return $this->response(404, 'Not Found', 'text/plain; charset=utf-8');
         }
         $path = realpath($this->directory . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $relative));
-        if ($path === false || !is_file($path)
-            || !str_starts_with(strtolower($path), strtolower($this->directory . DIRECTORY_SEPARATOR))) {
+        if (
+            $path === false || !is_file($path)
+            || !str_starts_with(strtolower($path), strtolower($this->directory . DIRECTORY_SEPARATOR))
+        ) {
             return $this->response(404, 'Not Found', 'text/plain; charset=utf-8');
         }
         $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($path);

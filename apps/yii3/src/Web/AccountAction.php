@@ -128,8 +128,12 @@ final class AccountAction
                         }
                         return $this->redirect('/');
                     case 'account-change':
-                        $this->accounts->changePassword((string) $this->user->getId(), $this->string($input, 'oldPassword'),
-                            $this->string($input, 'newPassword'), $this->string($input, 'repeatPassword'));
+                        $this->accounts->changePassword(
+                            (string) $this->user->getId(),
+                            $this->string($input, 'oldPassword'),
+                            $this->string($input, 'newPassword'),
+                            $this->string($input, 'repeatPassword')
+                        );
                         // Like Yii2, do not refresh __authKey: the next request invalidates this session.
                         return $this->redirect('/admin/user/change');
                     case 'account-profile':
@@ -147,9 +151,13 @@ final class AccountAction
                         }
                         $new = $operation === 'account-delete' ? null : $this->avatars->store($uploads['avatarFile'] ?? null);
                         try {
-                            [, $old] = $this->accounts->editWithAvatar($operation,
+                            [, $old] = $this->accounts->editWithAvatar(
+                                $operation,
                                 $operation === 'account-create' ? null : ($operation === 'account-profile' ? (string) $this->user->getId() : $id),
-                                $input, $new, (bool) $remove);
+                                $input,
+                                $new,
+                                (bool) $remove
+                            );
                         } catch (\Throwable $e) {
                             $this->avatars->delete($new);
                             throw $e;
