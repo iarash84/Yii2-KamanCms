@@ -72,6 +72,9 @@ $admin->exec("SET time_zone = '+00:00'");
 $expected = getenv('STAGE05_EXPECTED_DATADIR') ?: 'c:/users/admin/.copilot/session-state/da900383-237d-448e-b4ba-c60ebe7476f3/stage05-db';
 $actual = strtolower(rtrim(str_replace('\\', '/', (string) $admin->query('SELECT @@datadir')->fetchColumn()), '/'));
 stage06Check($actual === strtolower(rtrim(str_replace('\\', '/', (string) $expected), '/')), 'dedicated MySQL @@datadir');
+$clientHost = (string) $admin->query("SELECT SUBSTRING_INDEX(USER(), '@', -1)")->fetchColumn();
+stage06Check($clientHost !== '' && preg_match('/^[A-Za-z0-9_.:%-]+$/', $clientHost) === 1, 'dedicated MySQL client host detected');
+$quotedHost = $admin->quote($clientHost);
 $token = bin2hex(random_bytes(8));
 $names = ['stage06_' . $token . '_a', 'stage06_' . $token . '_b'];
 $users = ['s06_' . $token . '_a', 's06_' . $token . '_b'];
@@ -88,9 +91,9 @@ try {
     foreach ($names as $i => $name) {
         $admin->exec("CREATE DATABASE `$name` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
         $ownedDatabases[] = $name;
-        $admin->exec("CREATE USER '{$users[$i]}'@'127.0.0.1' IDENTIFIED BY '$password'");
+        $admin->exec("CREATE USER '{$users[$i]}'@{$quotedHost} IDENTIFIED BY '$password'");
         $ownedUsers[] = $users[$i];
-        $admin->exec("GRANT ALL PRIVILEGES ON `$name`.* TO '{$users[$i]}'@'127.0.0.1'");
+        $admin->exec("GRANT ALL PRIVILEGES ON `$name`.* TO '{$users[$i]}'@{$quotedHost}");
     }
     echo "Owned isolated databases: " . implode(', ', $names) . "\n";
     $pdo = new PDO("mysql:host=127.0.0.1;port=13362;dbname={$names[0]};charset=utf8mb4", $users[0], $password, [
@@ -174,7 +177,7 @@ try {
     }
     foreach (array_reverse($ownedUsers) as $user) {
         try {
-            $admin->exec("DROP USER '$user'@'127.0.0.1'");
+            $admin->exec("DROP USER '$user'@{$quotedHost}");
         } catch (Throwable $error) {
             $cleanupErrors[] = $error->getMessage();
         }
@@ -190,7 +193,7 @@ try {
     }
     foreach ($ownedUsers as $user) {
         $statement = $admin->prepare('SELECT COUNT(*) FROM mysql.user WHERE User = ? AND Host = ?');
-        $statement->execute([$user, '127.0.0.1']);
+        $statement->execute([$user, $clientHost]);
         stage06Check((int) $statement->fetchColumn() === 0, 'owned restricted user removed');
     }
     stage06Check(!file_exists($runtime), 'owned runtime removed');

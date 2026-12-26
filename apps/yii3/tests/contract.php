@@ -298,12 +298,24 @@ function stage05CloneDatabase(PDO $db, string $source, string $destination): voi
     }
 }
 
+function stage05ClientHost(PDO $db): string
+{
+    // MySQL matches accounts by the client host it sees, which differs when the server runs in a container.
+    $host = (string) $db->query("SELECT SUBSTRING_INDEX(USER(), '@', -1)")->fetchColumn();
+    if ($host === '' || preg_match('/^[A-Za-z0-9_.:%-]+$/', $host) !== 1) {
+        throw new RuntimeException('Unable to determine the isolated MySQL client host.');
+    }
+
+    return $host;
+}
+
 function stage05CreateAppUser(PDO $db, string $username, string $password, string $database): void
 {
     $quotedUser = $db->quote($username);
     $quotedPassword = $db->quote($password);
-    $db->exec("CREATE USER {$quotedUser}@'127.0.0.1' IDENTIFIED BY {$quotedPassword}");
-    $db->exec("GRANT SELECT, INSERT, UPDATE, DELETE ON `$database`.* TO {$quotedUser}@'127.0.0.1'");
+    $quotedHost = $db->quote(stage05ClientHost($db));
+    $db->exec("CREATE USER {$quotedUser}@{$quotedHost} IDENTIFIED BY {$quotedPassword}");
+    $db->exec("GRANT SELECT, INSERT, UPDATE, DELETE ON `$database`.* TO {$quotedUser}@{$quotedHost}");
 }
 
 function stage05RemoveDatabase(PDO $db, string $database): void
@@ -316,7 +328,7 @@ function stage05RemoveDatabase(PDO $db, string $database): void
 function stage05RemoveUser(PDO $db, string $username): void
 {
     if (preg_match('/^stage05_[a-z0-9_]+$/i', $username)) {
-        $db->exec("DROP USER IF EXISTS " . $db->quote($username) . "@'127.0.0.1'");
+        $db->exec("DROP USER IF EXISTS " . $db->quote($username) . '@' . $db->quote(stage05ClientHost($db)));
     }
 }
 

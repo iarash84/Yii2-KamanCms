@@ -235,6 +235,8 @@ $legacyPassword = 'LegacyAdmin!Pass8';
 $tempRoot = rtrim(sys_get_temp_dir(), '\\/') . '/stage12-test-' . $token;
 $ownedDatabases = [$freshDb, $webDb, $yii2RefDb, $upgradeDb];
 $ownedUsers = [$userRef, $userUp];
+$userHost = stage05ClientHost($admin);
+$quotedHost = $admin->quote($userHost);
 $servers = [];
 $failed = false;
 
@@ -244,8 +246,8 @@ try {
         $admin->exec("CREATE DATABASE `$database` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
     }
     foreach ([[$userRef, $passwordRef, $yii2RefDb], [$userUp, $passwordUp, $upgradeDb]] as [$username, $password, $database]) {
-        $admin->exec('CREATE USER ' . $admin->quote($username) . "@'127.0.0.1' IDENTIFIED BY " . $admin->quote($password));
-        $admin->exec("GRANT ALL PRIVILEGES ON `$database`.* TO " . $admin->quote($username) . "@'127.0.0.1'");
+        $admin->exec('CREATE USER ' . $admin->quote($username) . '@' . $quotedHost . ' IDENTIFIED BY ' . $admin->quote($password));
+        $admin->exec("GRANT ALL PRIVILEGES ON `$database`.* TO " . $admin->quote($username) . '@' . $quotedHost);
     }
 
     // Historical 22-migration legacy installs on two isolated databases: a reference and an existing install to upgrade.
@@ -706,7 +708,7 @@ try {
     }
     foreach ($ownedUsers as $username) {
         if (preg_match('/^s06_[a-f0-9]{16}_[ab]$/D', $username)) {
-            $admin->exec('DROP USER IF EXISTS ' . $admin->quote($username) . "@'127.0.0.1'");
+            $admin->exec('DROP USER IF EXISTS ' . $admin->quote($username) . '@' . $quotedHost);
         }
     }
     if (is_dir($tempRoot)) {
