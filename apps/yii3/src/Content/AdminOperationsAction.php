@@ -1260,8 +1260,8 @@ final class AdminOperationsAction
 
     private function aboutIndex(): ResponseInterface
     {
-        $version = getenv('APP_VERSION') ?: '1.3.0';
-        $release = getenv('APP_RELEASE_DATE') ?: '2026-09-14';
+        $version = getenv('APP_VERSION') ?: '2.0.0';
+        $release = getenv('APP_RELEASE_DATE') ?: '2026-12-26';
         $html = '<div class="page-header"><h1>' . $this->e($this->t('About system')) . '</h1></div>'
             . '<section class="card"><h2>Kaman CMS</h2>'
             . '<dl><dt>' . $this->e($this->t('Version')) . '</dt><dd dir="ltr">' . $this->e($version) . '</dd>'
