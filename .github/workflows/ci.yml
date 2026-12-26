@@ -18,7 +18,7 @@ jobs:
         env:
           MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
         ports:
-          - 3306:3306
+          - 13362:3306
         options: >-
           --health-cmd="mysqladmin ping --host=127.0.0.1 --user=root"
           --health-interval=10s
@@ -26,11 +26,12 @@ jobs:
           --health-retries=10
 
     env:
-      TEST_DB_HOST: 127.0.0.1
-      TEST_DB_PORT: 3306
-      TEST_DB_NAME: yii2_kamancms_test
-      TEST_DB_USER: root
-      TEST_DB_PASSWORD: ""
+      STAGE05_ISOLATED_TARGET: "1"
+      STAGE05_ADMIN_DSN: "mysql:host=127.0.0.1;port=13362;charset=utf8mb4"
+      STAGE05_ADMIN_USER: root
+      STAGE05_ADMIN_PASSWORD: ""
+      STAGE05_EXPECTED_DATADIR: /var/lib/mysql
+      STAGE06_ISOLATED_TARGET: "1"
 
     steps:
       - name: دریافت سورس
@@ -52,49 +53,40 @@ jobs:
         run: npm run build
 
       - name: Verify compiled CSS is current
-        run: git diff --exit-code -- frontend/web/css/app.css
+        run: git diff --exit-code -- apps/yii3/public/assets/copied/css/app.css
 
       - name: راه‌اندازی PHP
         uses: shivammathur/setup-php@2.35.3
         with:
-          php-version: "8.2"
-          extensions: mbstring, intl, pdo_mysql, fileinfo, gd, zip
+          php-version: "8.3"
+          extensions: mbstring, intl, pdo_mysql, fileinfo, openssl
           coverage: none
           tools: composer:v2
 
-      - name: کش Composer
+      - name: Cache Composer
         uses: actions/cache@v5
         with:
           path: ~/.cache/composer/files
-          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+          key: composer-${{ runner.os }}-${{ hashFiles('apps/yii3/composer.lock') }}
           restore-keys: composer-${{ runner.os }}-
 
-      - name: نصب وابستگی‌ها
-        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Install PHP dependencies
+        run: composer install --working-dir=apps/yii3 --no-interaction --prefer-dist --no-progress
 
-      - name: Initialize application
-        run: php init --env=Development --overwrite=All
+      - name: Validate Composer configuration
+        run: composer validate --working-dir=apps/yii3 --no-check-publish
 
-      - name: اعتبارسنجی Composer
-        run: composer check:composer
+      - name: Security audit
+        run: composer audit --working-dir=apps/yii3 --locked --abandoned=report
 
-      - name: ممیزی امنیتی
-        run: composer security:audit
+      - name: PHP syntax check
+        run: php apps/yii3/tests/php-lint.php
 
-      - name: بررسی syntax پی‌اچ‌پی
-        run: composer lint
+      - name: Coding style
+        run: apps/yii3/vendor/bin/phpcs --standard=apps/yii3/phpcs.xml
 
-      - name: بررسی Coding Style
-        run: composer style
+      - name: Static analysis
+        run: apps/yii3/vendor/bin/phpstan analyse --configuration=apps/yii3/phpstan.neon --no-progress
 
-      - name: تحلیل ایستا
-        run: composer analyse
-
-      - name: آماده‌سازی دیتابیس تست
-        run: composer test:prepare
-
-      - name: اجرای تست‌های خودکار
-        run: composer test
-
-      - name: آزمون نصب از صفر
-        run: composer test:install
+      - name: Run Yii3 test suite
+        run: php apps/yii3/tests/run-all.php

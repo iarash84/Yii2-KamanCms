@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<ruleset name="KamanCms-Yii3">
+    <description>PSR-12 checks for the KamanCMS Yii3 application.</description>
+    <arg name="colors"/>
+    <arg name="extensions" value="php"/>
+    <arg value="n"/>
+    <rule ref="PSR12">
+        <exclude name="PSR1.Files.SideEffects.FoundWithSymbols"/>
+        <exclude name="Generic.Files.LineEndings.InvalidEOLChar"/>
+        <exclude name="Squiz.Commenting.FunctionComment.Missing"/>
+    </rule>
+    <rule ref="PSR1.Methods.CamelCapsMethodName">
+        <exclude-pattern>src/Console/History.php</exclude-pattern>
+    </rule>
+    <file>src</file>
+    <file>config</file>
+    <file>public</file>
+    <exclude-pattern>public/assets/*</exclude-pattern>
+</ruleset>

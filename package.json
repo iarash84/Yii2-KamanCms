@@ -1,9 +1,9 @@
 {
-  "name": "yii2-kamancms-frontend",
+  "name": "kamancms-frontend",
   "private": true,
   "scripts": {
-    "dev": "tailwindcss -i ./frontend/web/css/src/app.css -o ./frontend/web/css/app.css --watch",
-    "build": "tailwindcss -i ./frontend/web/css/src/app.css -o ./frontend/web/css/app.css --minify",
+    "dev": "tailwindcss -i ./apps/yii3/public/assets/copied/css/src/app.css -o ./apps/yii3/public/assets/copied/css/app.css --watch",
+    "build": "tailwindcss -i ./apps/yii3/public/assets/copied/css/src/app.css -o ./apps/yii3/public/assets/copied/css/app.css --minify",
     "check:css": "node scripts/check-css-duplicates.js"
   },
   "devDependencies": {

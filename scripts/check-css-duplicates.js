@@ -4,12 +4,11 @@ const fs = require('fs');
 const path = require('path');
 
 const root = path.resolve(__dirname, '..');
-const cssPath = path.join(root, 'frontend', 'web', 'css', 'design-system.css');
+const cssPath = path.join(root, 'apps', 'yii3', 'public', 'assets', 'copied', 'css', 'design-system.css');
 const referenceRoots = [
-  path.join(root, 'frontend', 'views'),
-  path.join(root, 'frontend', 'modules'),
-  path.join(root, 'frontend', 'widgets'),
-  path.join(root, 'frontend', 'web', 'js'),
+  path.join(root, 'apps', 'yii3', 'views'),
+  path.join(root, 'apps', 'yii3', 'src'),
+  path.join(root, 'apps', 'yii3', 'public', 'js'),
 ];
 
 function lineNumber(text, index) {

@@ -13,21 +13,19 @@
 مراحل کامل در [راهنمای توسعه](docs/development.md) آمده است. خلاصه راه‌اندازی:
 
 ```powershell
-composer install
+composer install --working-dir=apps/yii3
 npm install
-php init --env=Development --overwrite=All
-Copy-Item .env.example .env
-php yii migrate --interactive=0
-php yii seed
+Copy-Item apps/yii3/.env.example apps/yii3/.env
+php apps/yii3/yii install
 npm run build
 ```
 
 ## انتظار از هر تغییر
 
 - فقط فایل‌های مرتبط با مسئله تغییر کنند.
-- تغییر دیتابیس migration برگشت‌پذیر داشته باشد.
-- مسیر مدیریتی جدید پشت RBAC و AccessControl قرار بگیرد.
-- متن رابط با Yii i18n و ترجمه فارسی ارائه شود.
+- تغییر دیتابیس migration سازگار با داده‌های موجود داشته باشد و تاریخچهٔ ۲۲ migration تاریخی حفظ شود.
+- مسیر مدیریتی جدید پشت RBAC و بررسی دسترسی قرار بگیرد.
+- متن رابط با سیستم ترجمهٔ `apps/yii3/messages` و ترجمه فارسی ارائه شود.
 - قابلیت جدید تست خودکار و مستندات داشته باشد.
 - رابط در RTL، LTR، موبایل و استفاده با صفحه‌کلید بررسی شود.
 - secret، اطلاعات واقعی کاربران، upload و asset runtime وارد Git نشوند.
@@ -37,10 +35,14 @@ npm run build
 پیش از Pull Request اجرا کنید:
 
 ```powershell
-composer ci
+php apps/yii3/tests/run-all.php
+php apps/yii3/tests/php-lint.php
+apps/yii3/vendor/bin/phpcs --standard=apps/yii3/phpcs.xml
+apps/yii3/vendor/bin/phpstan analyse --configuration=apps/yii3/phpstan.neon --no-progress
+composer audit --working-dir=apps/yii3 --locked --abandoned=report
 npm audit --audit-level=moderate
 npm run build
-git diff --exit-code -- frontend/web/css/app.css
+git diff --exit-code -- apps/yii3/public/assets/copied/css/app.css
 ```
 
 اگر اجرای بخشی ممکن نبود، علت را صریح در توضیح PR بنویسید.

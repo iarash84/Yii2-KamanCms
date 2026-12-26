@@ -1,0 +1,54 @@
+/* Admin shell responsive overrides loaded after design-system.css. */
+.admin-content { min-width: 0; }
+
+.admin-table {
+    width: 100%;
+}
+
+@media (max-width: 64rem) {
+    .admin-shell {
+        position: relative;
+        grid-template-columns: 1fr !important;
+    }
+
+    .admin-sidebar-toggle {
+        position: fixed !important;
+        inset-inline-start: 1rem !important;
+        inset-block-end: 1rem !important;
+        z-index: 210 !important;
+        display: grid !important;
+    }
+
+    .admin-sidebar {
+        position: fixed !important;
+        inset-block: 0 !important;
+        inset-inline-start: 0 !important;
+        z-index: 200 !important;
+        width: min(20rem, 88vw) !important;
+        max-height: 100dvh !important;
+        overflow-y: auto !important;
+        border-radius: 0 !important;
+        transform: translateX(calc(-100% - 1rem)) !important;
+        transition: transform var(--transition);
+    }
+
+    [dir="rtl"] .admin-sidebar {
+        transform: translateX(calc(100% + 1rem)) !important;
+    }
+
+    .admin-sidebar.is-open,
+    [dir="rtl"] .admin-sidebar.is-open {
+        transform: translateX(0) !important;
+        box-shadow: var(--shadow-md);
+    }
+
+    .admin-content {
+        width: 100%;
+    }
+
+    .admin-table {
+        display: block;
+        overflow-x: auto;
+        white-space: nowrap;
+    }
+}

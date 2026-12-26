@@ -1,8 +1,8 @@
 # [Yii2-KamanCms](https://github.com/iarash84/Yii2-KamanCms)
 
-این پروژه یک وب‌سایت شرکتی و سامانه مدیریت محتوا بر پایه Yii2 است. هدف آن این است که راه‌اندازی یک سایت حرفه‌ای به دانش فنی پیچیده نیاز نداشته باشد و کارهای روزمره، از انتشار محتوا تا بررسی درخواست‌های کاربران، از یک پنل مدیریت ساده و منظم انجام شود.
+این پروژه یک وب‌سایت شرکتی و سامانه مدیریت محتوا است که اجرای آن به Yii3 مهاجرت کرده و کد اجرایی Yii2 از آن حذف شده است. هدف آن این است که راه‌اندازی یک سایت حرفه‌ای به دانش فنی پیچیده نیاز نداشته باشد و کارهای روزمره، از انتشار محتوا تا بررسی درخواست‌های کاربران، از یک پنل مدیریت ساده و منظم انجام شود.
 
-بخش عمومی و پنل مدیریت هر دو در برنامه `frontend` قرار دارند. این ساختار استقرار را ساده‌تر می‌کند و در عین حال مسیرهای مدیریتی مانند `/admin/blog` و `/admin/setting` با RBAC از سایت عمومی جدا می‌مانند.
+بخش عمومی، پنل مدیریت، CLI و migrationها در برنامهٔ `apps/yii3` قرار دارند. این ساختار استقرار را ساده‌تر می‌کند و در عین حال مسیرهای مدیریتی مانند `/admin/blog` و `/admin/setting` با RBAC از سایت عمومی جدا می‌مانند.
 
 ## تصاویر برنامه
 
@@ -76,19 +76,19 @@
 | فناوری | کاربرد |
 | --- | --- |
 | PHP 8.2 | زبان اصلی برنامه |
-| Yii 2.0.55 | MVC، مسیریابی، Active Record، migration، اعتبارسنجی فرم‌ها و RBAC |
+| Yii 3 (Yiisoft) | برنامهٔ HTTP، مسیریابی، DI، session، ترجمه و RBAC |
 | MySQL / MariaDB | ذخیره اطلاعات با charset استاندارد `utf8mb4` |
 | Composer | مدیریت وابستگی‌های PHP و فرمان‌های کنترل کیفیت |
 | Tailwind CSS 4 | تولید CSS بهینه و ابزارهای چیدمان |
 | daisyUI 5 | اجزایی مانند دکمه، کارت، Modal، Tab و Toggle |
 | Design System داخلی | رنگ، تایپوگرافی، فاصله و رفتار هماهنگ RTL/LTR |
-| Symfony Mailer | ارسال SMTP و ایمیل‌های سیستمی از طریق افزونه رسمی Yii |
+| Symfony Mailer | ارسال SMTP و ایمیل‌های سیستمی |
 | JavaScript بدون فریم‌ورک | اسلایدشو، Drag & Drop، Modal و انتخاب پوسته |
-| PHPUnit 10 | تست‌های واحد و یکپارچه |
+| تست‌های standalone PHP | تست‌های ایزولهٔ نصب، HTTP، داده و RBAC بدون PHPUnit |
 | PHPStan و PHP_CodeSniffer | تحلیل ایستا و کنترل شیوه نگارش کد |
-| GitHub Actions | build، ممیزی امنیتی، تست و آزمایش نصب از صفر |
+| GitHub Actions | build، ممیزی امنیتی، تست‌ها و ساخت CSS |
 
-کلاس‌های daisyUI با پیشوند `d-` تولید می‌شوند تا با اجزای Yii یا CSSهای پروژه تداخل نداشته باشند. ورودی Tailwind در `frontend/web/css/src/app.css` و خروجی آماده انتشار در `frontend/web/css/app.css` است. tokenها و قواعد اختصاصی نیز در `frontend/web/css/design-system.css` نگهداری می‌شوند.
+کلاس‌های daisyUI با پیشوند `d-` تولید می‌شوند تا با اجزای Yii یا CSSهای پروژه تداخل نداشته باشند. ورودی Tailwind در `apps/yii3/public/assets/copied/css/src/app.css` و خروجی آماده انتشار در `apps/yii3/public/assets/copied/css/app.css` است. tokenها و قواعد اختصاصی نیز در `apps/yii3/public/assets/copied/css/design-system.css` نگهداری می‌شوند.
 
 ## پیش‌نیازها
 
@@ -102,14 +102,13 @@
 
 ## نصب پیشنهادی با مرورگر
 
-ابتدا وابستگی‌ها را دریافت و برنامه را مقداردهی کنید:
+ابتدا وابستگی‌ها را دریافت کنید:
 
 ```powershell
-composer install
-php init --env=Production --overwrite=All
+composer install --working-dir=apps/yii3 --no-dev --optimize-autoloader
 ```
 
-Document Root وب‌سرور را روی `frontend/web` قرار دهید و نشانی زیر را باز کنید:
+Document Root وب‌سرور را روی `apps/yii3/public` قرار دهید و نشانی زیر را باز کنید:
 
 ```text
 https://example.com/install.php
@@ -117,14 +116,14 @@ https://example.com/install.php
 
 نصب‌کننده زبان، پیش‌نیازهای PHP، دسترسی پوشه‌ها، دیتابیس، migrationها، حساب مدیر و مشخصات سایت را مرحله‌به‌مرحله دریافت می‌کند. اطلاعات حساس وارد Git نمی‌شوند و رمز مدیر در فایل تنظیمات ذخیره نمی‌شود.
 
-پس از نصب، فایل `.install.lock` در ریشه پروژه ساخته می‌شود و دسترسی دوباره به Installer پاسخ 403 می‌دهد. اگر نصب پیش از مرحله نهایی متوقف شود، lock ساخته نمی‌شود و پس از رفع خطا می‌توان نصب را ادامه داد.
+پس از نصب، فایل `apps/yii3/.install.lock` ساخته می‌شود و فایل محیط در `apps/yii3/.env` نوشته می‌شود و دسترسی دوباره به Installer پاسخ 403 می‌دهد. اگر نصب پیش از مرحله نهایی متوقف شود، lock ساخته نمی‌شود و پس از رفع خطا می‌توان نصب را ادامه داد.
 
 ## نصب از خط فرمان
 
 همان فرایند برای سرورهای بدون رابط گرافیکی از طریق CLI در دسترس است:
 
 ```powershell
-php yii install
+php apps/yii3/yii install
 ```
 
 برای نصب خودکار، مقادیر لازم را به‌صورت Environment Variable در اختیار فرمان قرار دهید:
@@ -132,7 +131,7 @@ php yii install
 ```dotenv
 DB_HOST=127.0.0.1
 DB_PORT=3306
-DB_NAME=yii2_kamancms
+DB_NAME=KamanCMS
 DB_USER=root
 DB_PASSWORD=
 ADMIN_USERNAME=admin
@@ -145,7 +144,7 @@ APP_URL=https://example.com
 برای بررسی پیش‌نیازها، مسیرهای قابل‌نوشتن و اتصال فعلی دیتابیس بدون انجام نصب:
 
 ```powershell
-php yii install/check
+php apps/yii3/yii install/check
 ```
 
 برای نصب مجدد یک سایت فعال، ابتدا از دیتابیس و فایل `.env` نسخه پشتیبان بگیرید. فایل lock را فقط زمانی حذف کنید که از نتیجه نصب دوباره آگاه هستید.
@@ -153,21 +152,19 @@ php yii install/check
 ## نصب دستی برای توسعه
 
 ```powershell
-composer install
+composer install --working-dir=apps/yii3
 npm install
-php init --env=Development --overwrite=All
-Copy-Item .env.example .env
-php yii migrate --interactive=0
-php yii seed
+Copy-Item apps/yii3/.env.example apps/yii3/.env
+php apps/yii3/yii install
 npm run build
 ```
 
-پیش از migration، اطلاعات دیتابیس را در `.env` وارد کنید. این فایل در Git نادیده گرفته می‌شود و اطلاعات ورود دیتابیس نباید در فایل دیگری از مخزن قرار بگیرد.
+پیش از اجرا، اطلاعات دیتابیس و کلیدهای `APP_*` را در `apps/yii3/.env` وارد کنید یا نصب‌کننده را اجرا کنید. این فایل در Git نادیده گرفته می‌شود و اطلاعات ورود دیتابیس نباید در فایل دیگری از مخزن قرار بگیرد.
 
 فرمان `seed` تنظیمات پایه، حساب مدیر و داده‌های نمایشی لازم برای بررسی صفحات را می‌سازد. برای نصب بدون محتوای نمونه اجرا کنید:
 
 ```powershell
-php yii seed 0
+php apps/yii3/yii seed 0
 ```
 
 ساخت دیتابیس به dump قدیمی وابسته نیست؛ تمام جدول‌ها، indexها، foreign keyها و RBAC از طریق migration ساخته می‌شوند.
@@ -175,19 +172,19 @@ php yii seed 0
 ## اجرای محلی
 
 ```powershell
-php yii serve --docroot=frontend/web 127.0.0.1:8080
+php -S 127.0.0.1:8080 -t apps/yii3/public apps/yii3/public/router.php
 ```
 
 - سایت: <http://127.0.0.1:8080/fa>
 - پنل مدیریت: <http://127.0.0.1:8080/admin>
 
-در Apache، Nginx یا XAMPP نیز Document Root باید دقیقاً روی `frontend/web` باشد. ریشه مخزن نباید از طریق وب در دسترس قرار بگیرد.
+در Apache، Nginx یا XAMPP نیز Document Root باید دقیقاً روی `apps/yii3/public` باشد. فایل `apps/yii3/public/.htaccess` بازنویسی مسیرها را انجام می‌دهد. ریشه مخزن نباید از طریق وب در دسترس قرار بگیرد.
 
 ## توسعه رابط کاربری
 
 ### معماری CSS
 
-چهار فایل CSS اصلی در `frontend/web/css/` وجود دارد:
+چهار فایل CSS اصلی در `apps/yii3/public/assets/copied/css/` وجود دارد:
 
 - **`src/app.css`** — منبع اصلی: ورودی Tailwind v4، تنظیمات daisyUI (شامل `include` برای محدود کردن کامپوننتها) و تعریف تمهای سفارشی `site-light`/`site-dark`. **هرگز دستی ویرایش نکنید** — این فایل ورودی build است.
 - **`app.css`** — خروجی `npm run build`. هرگز ویرایش دستی نکنید. در Git ثبت می‌شود تا تغییرات hash را داشته باشید.
@@ -218,10 +215,10 @@ APP_LANGUAGE=fa
 ADMIN_LANGUAGE=fa
 ```
 
-مشخصات زبان جدید را در `frontend/config/params.php` اضافه و فایل پیام آن را در مسیر زیر ایجاد کنید:
+فایل پیام زبان جدید را در مسیر زیر ایجاد کنید:
 
 ```text
-frontend/messages/<locale>/app.php
+apps/yii3/messages/<locale>/app.php
 ```
 
 مسیریابی، جهت صفحه و انتخاب‌گر زبان از همین تنظیمات ساخته می‌شوند و نیازی به تغییر کنترلرها نیست. ترجمه محتوای صفحات، نوشته‌ها، دسته‌بندی‌ها و منوها در جدول `content_translation` ذخیره می‌شود.
@@ -237,7 +234,7 @@ frontend/messages/<locale>/app.php
 - Session ID پس از ورود بازتولید می‌شود و خروج فقط با POST انجام می‌شود.
 - رمز SMTP رمزنگاری می‌شود و دوباره در فرم نمایش داده نمی‌شود.
 - IP و User-Agent خام برای آمار بازدید نگهداری نمی‌شوند.
-- Debug و Gii فقط برای محیط توسعه در نظر گرفته شده‌اند.
+- جزئیات خطاها در پاسخ HTTP عمومی نمایش داده نمی‌شود و logها بدون رمز و token نگه‌داری می‌شوند.
 
 ## نگهداری سایت
 
@@ -247,7 +244,7 @@ frontend/messages/<locale>/app.php
 
 ## ارتقای نسخه موجود
 
-پیش از ارتقا از دیتابیس، فایل `.env` و فایل‌های بارگذاری‌شده نسخه پشتیبان بگیرید. سپس وابستگی‌ها، migrationها و assetهای frontend را به‌روزرسانی و تست‌ها را اجرا کنید. دستورالعمل مرحله‌به‌مرحله و روش بازگشت در صورت خطا در [راهنمای ارتقا](docs/update.md) آمده است.
+پیش از ارتقا از دیتابیس، فایل `apps/yii3/.env` و فایل‌های بارگذاری‌شده نسخه پشتیبان بگیرید. سپس وابستگی‌ها، migrationها و CSS را به‌روزرسانی و تست‌ها را اجرا کنید. دستورالعمل مرحله‌به‌مرحله و روش بازگشت در صورت خطا در [راهنمای ارتقا](docs/update.md) آمده است.
 
 ## گزارش مشکلات امنیتی
 
@@ -255,43 +252,42 @@ frontend/messages/<locale>/app.php
 
 ## مشارکت در توسعه
 
-پیش از ارسال Pull Request، [راهنمای مشارکت](CONTRIBUTING.md) را بخوانید و بررسی‌های `composer ci` و `npm run build` را اجرا کنید. تغییرات دیتابیس باید migration برگشت‌پذیر و قابلیت‌های جدید باید تست، ترجمه و مستندات داشته باشند.
+پیش از ارسال Pull Request، [راهنمای مشارکت](CONTRIBUTING.md) را بخوانید و بررسی‌های `composer ci --working-dir=apps/yii3` و `npm run build` را اجرا کنید. تغییرات دیتابیس باید migration برگشت‌پذیر و قابلیت‌های جدید باید تست، ترجمه و مستندات داشته باشند.
 
 ## کنترل کیفیت
 
 این فرمان‌ها همان بررسی‌هایی را اجرا می‌کنند که GitHub Actions در Push و Pull Request انجام می‌دهد:
 
 ```powershell
-composer check:composer
-composer security:audit
-composer lint
-composer style
-composer analyse
-composer test:prepare
-composer test
-composer test:install
+composer validate --working-dir=apps/yii3 --no-check-publish
+composer audit --working-dir=apps/yii3 --locked --abandoned=report
+php apps/yii3/tests/php-lint.php
+apps/yii3/vendor/bin/phpcs --standard=apps/yii3/phpcs.xml
+apps/yii3/vendor/bin/phpstan analyse --configuration=apps/yii3/phpstan.neon --no-progress
+php apps/yii3/tests/run-all.php
 npm audit --audit-level=moderate
 npm run build
+git diff --exit-code -- apps/yii3/public/assets/copied/css/app.css
 ```
 
-`composer test:install` نصب کامل پروژه را روی یک دیتابیس خالی آزمایش می‌کند؛ بنابراین تغییر migrationها یا Installer باید همراه با این تست بررسی شود.
+`run-all.php` نصب کامل CLI و وب، ۲۲ migration تاریخی و ارتقای دیتابیس با تاریخچهٔ قدیمی را روی MySQL ایزوله آزمایش می‌کند؛ جزئیات در [راهنمای تست](docs/testing.md) آمده است.
 
 ## ساختار مسیرهای مهم
 
 ```text
-common/                 اجزای مشترک، تنظیمات و سرویس Installer
-console/controllers/    فرمان‌های CLI مانند install و seed
-console/migrations/     تاریخچه ساخت و تغییر دیتابیس
-frontend/controllers/   کنترلرهای صفحات عمومی
-frontend/messages/      ترجمه رابط کاربری
-frontend/models/        مدل‌های سایت و فرم‌ها
-frontend/modules/admin/ پنل مدیریت
-frontend/views/         قالب و صفحات عمومی
-frontend/web/           Document Root
-frontend/web/css/       فایلهای CSS: src/app.css (منبع)، app.css (خروجی)،
-                        design-system.css (توکنها و قواعد)، fonts.css (فونت)
-frontend/web/js/        JavaScript بدون فریم‌ورک
-tests/                  تست‌های واحد و یکپارچه
+apps/yii3/src/Console/          CLI، نصب‌کننده، migrator، seeder، Analytics و migrationها
+apps/yii3/src/Web/              middleware، احراز هویت، ورود و حساب کاربری
+apps/yii3/src/Content/          صفحات عمومی، محتوا، فرم‌ها و پنل مدیریت
+apps/yii3/src/Rbac/             کنترل دسترسی
+apps/yii3/src/Infrastructure/   دیتابیس، تنظیمات، cache، lock و backup
+apps/yii3/config/               تعریف سرویس‌ها، مسیرها و middleware
+apps/yii3/views/                قالب و صفحات عمومی و مدیریت
+apps/yii3/messages/             ترجمه رابط کاربری
+apps/yii3/public/               Document Root، entry scriptها، CSS/JS و upload
+apps/yii3/public/assets/copied/css/  فایل‌های CSS: src/app.css (منبع)، app.css (خروجی)،
+                                      design-system.css (توکن‌ها و قواعد)، fonts.css (فونت)
+apps/yii3/tests/                تست‌های standalone PHP
+scripts/                        ابزار بررسی CSS
 ```
 
 راهنماهای کامل‌تر در پوشه `docs` قرار دارند:
@@ -303,7 +299,7 @@ tests/                  تست‌های واحد و یکپارچه
 1. [معماری و جریان پردازش Request](docs/architecture.md) — ساختار Directoryها، مسئولیت لایه‌ها، مسیر Request تا Database و مدیریت Configuration.
 2. [راهنمای توسعه Feature](docs/feature-development.md) — محل قرارگیری تغییرات در هر لایه، Migration، Model، Service، Controller، Permission، ترجمه و چک‌لیست Pull Request.
 3. [راهنمای توسعه](docs/development.md) — آماده‌سازی محیط و قراردادهای UI/CSS.
-4. [راهنمای تست و Debug](docs/testing.md) — تست‌های PHP، دیتابیس تست، تحلیل استاتیک، frontend و عیب‌یابی.
+4. [راهنمای تست و Debug](docs/testing.md) — تست‌های PHP، دیتابیس ایزوله، تحلیل استاتیک، CSS و عیب‌یابی.
 5. [راهنمای مشارکت](CONTRIBUTING.md) — قواعد Issue، Pull Request و کنترل کیفیت.
 
 ### سایر راهنماها
@@ -315,14 +311,13 @@ tests/                  تست‌های واحد و یکپارچه
 - [ارتقا](docs/update.md)
 - [امنیت](docs/security.md)
 - [چندزبانه‌سازی](docs/multilingual.md)
-- [ارزیابی محصول و تجربه کاربری](docs/product-review.md)
 - [راهنمای مدیریت](docs/administration.md)
 - [رفع اشکال](docs/troubleshooting.md)
 
 نام جدول‌ها و ستون‌ها از الگوی `snake_case` پیروی می‌کند. برای به‌روزرسانی نسخه موجود، پس از تهیه نسخه پشتیبان migrationهای جدید را اجرا کنید:
 
 ```powershell
-php yii migrate
+php apps/yii3/yii migrate --interactive=0
 ```
 
 ## مجوز

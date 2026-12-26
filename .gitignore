@@ -20,6 +20,18 @@ Thumbs.db
 /node_modules/
 /.npm-cache/
 
+# isolated application dependencies, generated runtime and local secrets
+/apps/*/vendor/
+/apps/*/node_modules/
+/apps/*/runtime/
+/apps/*/storage/
+/apps/*/.env
+/apps/*/.env.*
+!/apps/*/.env.example
+/apps/*/.phpunit.cache/
+/apps/*/.phpunit.result.cache
+/apps/*/phpunit.xml
+
 # composer itself is not needed
 composer.phar
 
@@ -40,5 +52,3 @@ phpunit.phar
 /.env.installer-backup
 /.phpunit.cache/
 docs/product-review.md
-/storage/analytics-queue/*
-!/storage/analytics-queue/.gitkeep

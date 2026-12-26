@@ -1,0 +1,11 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+use Kaman\Yii3\Console\Cli;
+
+$root = __DIR__;
+require $root . '/vendor/autoload.php';
+
+exit((new Cli())->run($argv));
