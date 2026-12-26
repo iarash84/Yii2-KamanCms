@@ -16,7 +16,9 @@ RUN composer install \
     --no-progress \
     --prefer-dist \
     --optimize-autoloader \
-    --no-scripts
+    --no-scripts \
+    --ignore-platform-req=ext-intl \
+    --ignore-platform-req=ext-pdo_mysql
 
 FROM php:8.2-apache-bookworm AS runtime
 
