@@ -90,6 +90,7 @@ try {
     $admin->exec("CREATE TABLE `$name`.opportunity_submission (id INT UNSIGNED PRIMARY KEY, resume VARCHAR(255) NULL)");
     $admin->exec("INSERT INTO `$name`.auth_item (name,type) VALUES ('downloadResumes',2),('viewSubmissions',2)");
     mkdir($runtime . '/resumes', 0700);
+    mkdir($runtime . '/upload', 0700);
     $pdf = "%PDF-1.4\nSynthetic stage07 resume only\n%%EOF\n";
     file_put_contents($runtime . '/resumes/' . str_repeat('a', 40) . '.pdf', $pdf);
     file_put_contents($runtime . '/outside.pdf', 'OUTSIDE PRIVATE ROOT');
@@ -99,6 +100,7 @@ try {
         'STAGE05_DB_USER' => $appUser, 'STAGE05_DB_PASSWORD' => $appPassword, 'STAGE05_RUNTIME_PATH' => $runtime,
         'STAGE07_COOKIE_KEY' => $key, 'STAGE07_SESSION_NAME' => 'stage07shared', 'STAGE07_COMPAT' => '1',
         'STAGE07_RESUME_PATH' => $runtime . '/resumes',
+        'STAGE08_PUBLIC_UPLOAD_PATH' => $runtime . '/upload',
         'STAGE07_AVATAR_PATH' => $runtime . '/avatars'];
     $root = dirname(__DIR__, 3);
     foreach ([8138 => $root . '/apps/yii3/public/router.php'] as $port => $router) {
